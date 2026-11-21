@@ -1,6 +1,7 @@
 import { apiGet, apiGetBlob, apiSend, apiUpload, type UploadProgress } from './client'
 import type {
   AppRole,
+  AppSettings,
   AssignedProjectListItem,
   CurrentUser,
   NonCatalogPurchaseRequest,
@@ -12,6 +13,7 @@ import type {
   ProjectReportReadiness,
   ProjectStatus,
   ProjectWorker,
+  UpdateAppSettingsRequest,
   WarehouseItemDetail,
   WarehouseItemList,
   WarehouseStockLot,
@@ -195,4 +197,16 @@ export const warehouseApi = {
   remove: (id: number) => apiSend<void>(`/api/warehouse-items/${id}`, 'DELETE'),
   removeLot: (id: number, lotId: number) =>
     apiSend<WarehouseItemDetail>(`/api/warehouse-items/${id}/lots/${lotId}`, 'DELETE'),
+}
+
+export const settingsApi = {
+  get: () => apiGet<AppSettings>('/api/settings'),
+  update: (body: UpdateAppSettingsRequest) =>
+    apiSend<AppSettings>('/api/settings', 'PUT', body) as Promise<AppSettings>,
+  uploadLogo: (file: File) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return apiUpload<AppSettings>('/api/settings/logo', formData)
+  },
+  deleteLogo: () => apiSend<AppSettings>('/api/settings/logo', 'DELETE') as Promise<AppSettings>,
 }

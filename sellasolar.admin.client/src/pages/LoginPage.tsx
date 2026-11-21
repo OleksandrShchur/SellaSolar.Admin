@@ -15,6 +15,7 @@ import {
 import VisibilityIcon from '@mui/icons-material/Visibility'
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff'
 import { useAuth } from '../auth/AuthContext'
+import { useSettings } from '../settings/SettingsContext'
 import { resolvePostLoginPath } from '../auth/routeAccess'
 import { brandColors } from '../theme'
 import { ensureCsrfToken } from '../api/client'
@@ -22,6 +23,7 @@ import { digitsOnly, formatPhoneInput } from '../utils/labels'
 
 export default function LoginPage() {
   const { user, login } = useAuth()
+  const { logoUrl, companyName } = useSettings()
   const navigate = useNavigate()
   const location = useLocation()
   const requestedFrom = (location.state as { from?: string } | null)?.from
@@ -80,12 +82,12 @@ export default function LoginPage() {
             <Stack spacing={1} alignItems="center" textAlign="center">
               <Box
                 component="img"
-                src="/sella-solar-sticker.png"
-                alt="Sella Solar"
-                sx={{ height: 72, width: 'auto', display: 'block' }}
+                src={logoUrl || '/sella-solar-sticker.png'}
+                alt={companyName || 'Sella Solar'}
+                sx={{ height: 72, maxWidth: 220, objectFit: 'contain', display: 'block' }}
               />
               <Typography variant="h5" fontWeight={800} sx={{ fontFamily: '"Sora", system-ui, sans-serif' }}>
-                Sella Solar
+                {companyName || 'Sella Solar'}
               </Typography>
               <Typography variant="body2" color="text.secondary">
                 Увійдіть за номером телефону та паролем

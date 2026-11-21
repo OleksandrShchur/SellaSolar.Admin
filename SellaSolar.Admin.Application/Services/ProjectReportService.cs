@@ -23,7 +23,7 @@ public class ProjectReportService
         "Липня", "Серпня", "Вересня", "Жовтня", "Листопада", "Грудня"
     ];
 
-    private static readonly string[] SellerLines =
+    private static readonly string[] DefaultSellerLines =
     [
         "ФОП Карлічук Я.В.",
         "АТ «УНІВЕРСАЛ БАНК»",
@@ -70,10 +70,15 @@ public class ProjectReportService
                 readiness.Message
                 ?? "Не всі матеріали закуплені та розподілені по партіях.");
 
+        var settings = await _db.AppSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == 1, ct);
+        var companyTitle = !string.IsNullOrWhiteSpace(settings?.CompanyName) ? settings.CompanyName : "SELLA SOLAR";
+        var sellerLines = BuildSellerLines(settings);
+        var currencySymbol = ResolveCurrencySymbol(settings?.Currency);
+
         var lines = BuildLines(project);
         var generatedAt = DateTime.Now;
-        var logoPath = ResolveLogoPath();
-        var pdf = BuildPdf(project, lines, generatedAt, logoPath);
+        var logoPath = ResolveLogoPath(settings?.LogoUrl);
+        var pdf = BuildPdf(project, lines, generatedAt, logoPath, companyTitle, sellerLines, currencySymbol);
         var safeName = SanitizeFileName(project.Name);
         var fileName = $"akt-{safeName}-{generatedAt:yyyyMMdd}.pdf";
         return (pdf, fileName);
@@ -178,17 +183,55 @@ public class ProjectReportService
         return lines;
     }
 
-    private string? ResolveLogoPath()
+    private string? ResolveLogoPath(string? customLogoUrl)
     {
+        if (!string.IsNullOrWhiteSpace(customLogoUrl))
+        {
+            var customPath = Path.Combine(
+                _env.ContentRootPath,
+                "wwwroot",
+                customLogoUrl.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+            if (File.Exists(customPath))
+                return customPath;
+        }
+
         var path = Path.Combine(_env.ContentRootPath, "wwwroot", "assets", "sella-solar-logo.png");
         return File.Exists(path) ? path : null;
     }
+
+    private static IReadOnlyList<string> BuildSellerLines(AppSetting? settings)
+    {
+        if (settings is null) return DefaultSellerLines;
+
+        var list = new List<string>();
+        if (!string.IsNullOrWhiteSpace(settings.SellerName)) list.Add(settings.SellerName);
+        if (!string.IsNullOrWhiteSpace(settings.BankName)) list.Add(settings.BankName);
+        if (!string.IsNullOrWhiteSpace(settings.Iban)) list.Add($"IBAN: {settings.Iban}");
+        if (!string.IsNullOrWhiteSpace(settings.Edrpou)) list.Add($"ЄДРПОУ: {settings.Edrpou}");
+        if (!string.IsNullOrWhiteSpace(settings.Mfo)) list.Add($"МФО: {settings.Mfo}");
+        if (!string.IsNullOrWhiteSpace(settings.Phone)) list.Add($"тел. {settings.Phone}");
+        if (!string.IsNullOrWhiteSpace(settings.Address)) list.Add(settings.Address);
+        if (!string.IsNullOrWhiteSpace(settings.Email)) list.Add($"e.mail: {settings.Email}");
+
+        return list.Count > 0 ? list : DefaultSellerLines;
+    }
+
+    private static string ResolveCurrencySymbol(string? currency) =>
+        (currency ?? "USD").ToUpperInvariant() switch
+        {
+            "UAH" => "грн",
+            "EUR" => "€",
+            _ => "$"
+        };
 
     private static byte[] BuildPdf(
         Project project,
         IReadOnlyList<ReportLine> lines,
         DateTime generatedAt,
-        string? logoPath)
+        string? logoPath,
+        string companyTitle,
+        IReadOnlyList<string> sellerLines,
+        string currencySymbol)
     {
         QuestPDF.Settings.License = LicenseType.Community;
 
@@ -214,7 +257,7 @@ public class ProjectReportService
                     {
                         row.RelativeItem().AlignMiddle().AlignCenter().Column(headerCol =>
                         {
-                            headerCol.Item().AlignCenter().Text("SELLA SOLAR")
+                            headerCol.Item().AlignCenter().Text(companyTitle)
                                 .FontSize(26)
                                 .Bold()
                                 .FontColor(brand);
@@ -248,7 +291,7 @@ public class ProjectReportService
                                 .Bold()
                                 .FontColor(brand);
 
-                            foreach (var line in SellerLines)
+                            foreach (var line in sellerLines)
                             {
                                 left.Item().PaddingTop(1).Text(line).FontSize(8);
                             }
@@ -293,9 +336,9 @@ public class ProjectReportService
                         {
                             header.Cell().Element(HeaderCell).AlignCenter().Text("№").Bold();
                             header.Cell().Element(HeaderCell).Text("Найменування").Bold();
-                            header.Cell().Element(HeaderCell).AlignCenter().Text("Ціна | $").Bold();
+                            header.Cell().Element(HeaderCell).AlignCenter().Text($"Ціна | {currencySymbol}").Bold();
                             header.Cell().Element(HeaderCell).AlignCenter().Text("К-сть.").Bold();
-                            header.Cell().Element(HeaderCell).AlignCenter().Text("Сума | $").Bold();
+                            header.Cell().Element(HeaderCell).AlignCenter().Text($"Сума | {currencySymbol}").Bold();
 
                             IContainer HeaderCell(IContainer c) => c
                                 .Border(0.6f)
@@ -311,9 +354,9 @@ public class ProjectReportService
                         {
                             table.Cell().Element(BodyCell).AlignCenter().Text(index.ToString(Uk));
                             table.Cell().Element(BodyCell).Text(line.Name);
-                            table.Cell().Element(BodyCell).AlignCenter().Text(FormatUsd(line.UnitPrice));
+                            table.Cell().Element(BodyCell).AlignCenter().Text(FormatMoney(line.UnitPrice, currencySymbol));
                             table.Cell().Element(BodyCell).AlignCenter().Text(FormatQty(line.Quantity, line.Unit));
-                            table.Cell().Element(BodyCell).AlignCenter().Text(FormatUsd(line.Total));
+                            table.Cell().Element(BodyCell).AlignCenter().Text(FormatMoney(line.Total, currencySymbol));
                             index++;
                         }
 
@@ -362,7 +405,7 @@ public class ProjectReportService
                             .FontSize(8);
                         table.Cell().Element(SummaryValueCell)
                             .AlignRight()
-                            .Text(FormatUsd(grandTotal))
+                            .Text(FormatMoney(grandTotal, currencySymbol))
                             .FontSize(9)
                             .Bold();
 
@@ -412,10 +455,10 @@ public class ProjectReportService
             .Bold();
     }
 
-    private static string FormatUsd(decimal value)
+    private static string FormatMoney(decimal value, string symbol)
     {
         var formatted = value.ToString("0.##", Uk);
-        return $"{formatted}$";
+        return symbol == "$" ? $"{formatted}$" : $"{formatted} {symbol}";
     }
 
     private static string FormatQty(decimal quantity, string unit)

@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace SellaSolar.Admin.Data.Entities;
 
+[Index("UserId", Name = "IX_ProjectWorkers_UserId")]
 [Index("ProjectId", "UserId", Name = "UQ_ProjectWorkers_Project_User", IsUnique = true)]
 public partial class ProjectWorker
 {
@@ -14,12 +15,13 @@ public partial class ProjectWorker
 
     public int ProjectId { get; set; }
 
+    [StringLength(128)]
+    public string UserId { get; set; } = null!;
+
     [StringLength(100)]
     public string? RoleOnProject { get; set; }
 
     public DateTime AssignedAt { get; set; }
-
-    public string UserId { get; set; } = null!;
 
     [ForeignKey("ProjectId")]
     [InverseProperty("ProjectWorkers")]

@@ -12,6 +12,8 @@ public partial class SellaSolarAdminContext : DbContext
     {
     }
 
+    public virtual DbSet<AppSetting> AppSettings { get; set; }
+
     public virtual DbSet<Project> Projects { get; set; }
 
     public virtual DbSet<ProjectCustomDatum> ProjectCustomData { get; set; }
@@ -32,6 +34,22 @@ public partial class SellaSolarAdminContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<AppSetting>(entity =>
+        {
+            entity.Property(e => e.Id).HasDefaultValue(1);
+            entity.Property(e => e.Address).HasDefaultValue("СЃРµР»РёС‰Рµ РўРѕРІСЃС‚Рµ, РІСѓР».РЎ.РќР°Р»РёРІР°Р№РєР° 67", "DF_AppSettings_Address");
+            entity.Property(e => e.BankName).HasDefaultValue("РђРў В«РЈРќР†Р’Р•Р РЎРђР› Р‘РђРќРљВ»", "DF_AppSettings_BankName");
+            entity.Property(e => e.CompanyName).HasDefaultValue("SELLA SOLAR", "DF_AppSettings_CompanyName");
+            entity.Property(e => e.Currency).HasDefaultValue("USD", "DF_AppSettings_Currency");
+            entity.Property(e => e.Edrpou).HasDefaultValue("3695303673", "DF_AppSettings_Edrpou");
+            entity.Property(e => e.Email).HasDefaultValue("sella.solarix@gmail.com", "DF_AppSettings_Email");
+            entity.Property(e => e.Iban).HasDefaultValue("UA233220010000026000350064724", "DF_AppSettings_Iban");
+            entity.Property(e => e.Mfo).HasDefaultValue("322001", "DF_AppSettings_Mfo");
+            entity.Property(e => e.Phone).HasDefaultValue("068 66 96 774", "DF_AppSettings_Phone");
+            entity.Property(e => e.SellerName).HasDefaultValue("Р¤РћРџ РљР°СЂР»С–С‡СѓРє РЇ.Р’.", "DF_AppSettings_SellerName");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_AppSettings_UpdatedAt");
+        });
+
         modelBuilder.Entity<Project>(entity =>
         {
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_Projects_CreatedAt");

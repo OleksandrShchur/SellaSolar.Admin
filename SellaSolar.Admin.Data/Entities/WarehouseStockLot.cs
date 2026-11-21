@@ -17,10 +17,6 @@ public partial class WarehouseStockLot
     [Column(TypeName = "decimal(18, 2)")]
     public decimal UnitCost { get; set; }
 
-    /// <summary>Customer-facing unit sell price. Null until set (legacy lots).</summary>
-    [Column(TypeName = "decimal(18, 2)")]
-    public decimal? UnitSellPrice { get; set; }
-
     [Column(TypeName = "decimal(18, 2)")]
     public decimal QuantityOnHand { get; set; }
 
@@ -35,6 +31,9 @@ public partial class WarehouseStockLot
     public string? Notes { get; set; }
 
     public DateTime CreatedAt { get; set; }
+
+    [Column(TypeName = "decimal(18, 2)")]
+    public decimal? UnitSellPrice { get; set; }
 
     [InverseProperty("WarehouseStockLot")]
     public virtual ICollection<ProjectItemLotAllocation> ProjectItemLotAllocations { get; set; } = new List<ProjectItemLotAllocation>();

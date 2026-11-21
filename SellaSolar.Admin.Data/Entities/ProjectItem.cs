@@ -26,17 +26,8 @@ public partial class ProjectItem
 
     public bool NeedsPurchase { get; set; }
 
-    /// <summary>
-    /// Persisted Σ allocation qty × lot unit cost. Survives stock consume on Completed.
-    /// </summary>
     [Column(TypeName = "decimal(18, 2)")]
     public decimal? CostFromStock { get; set; }
-
-    /// <summary>
-    /// Persisted Σ allocation qty × lot unit sell price. Null if any allocated lot lacks sell price.
-    /// </summary>
-    [Column(TypeName = "decimal(18, 2)")]
-    public decimal? SellFromStock { get; set; }
 
     [StringLength(200)]
     public string? RequestedName { get; set; }
@@ -46,6 +37,9 @@ public partial class ProjectItem
 
     [StringLength(50)]
     public string? RequestedUnit { get; set; }
+
+    [Column(TypeName = "decimal(18, 2)")]
+    public decimal? SellFromStock { get; set; }
 
     [ForeignKey("ProjectId")]
     [InverseProperty("ProjectItems")]

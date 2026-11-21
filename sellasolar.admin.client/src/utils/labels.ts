@@ -177,9 +177,36 @@ function toLocalUaPhone(digits: string) {
   return digits
 }
 
-export const formatMoney = (value?: number | null) => {
-  if (value === null || value === undefined) return '—'
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value)
+let activeCurrency = 'USD'
+
+export const setActiveCurrency = (currency: string) => {
+  activeCurrency = currency || 'USD'
+}
+
+export const getActiveCurrency = () => activeCurrency
+
+export const getCurrencySymbol = (currency?: string | null): string => {
+  switch ((currency || activeCurrency).toUpperCase()) {
+    case 'UAH':
+      return '₴'
+    case 'EUR':
+      return '€'
+    case 'USD':
+    default:
+      return '$'
+  }
+}
+
+export const formatMoney = (value?: number | null, currency?: string) => {
+  if (value === null || value === undefined || !Number.isFinite(value)) return '—'
+  const curr = (currency || activeCurrency).toUpperCase()
+  const symbol = getCurrencySymbol(curr)
+  const numStr = new Intl.NumberFormat('uk-UA', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value)
+
+  return symbol === '$' ? `${numStr}$` : `${numStr} ${symbol}`
 }
 
 export const inventoryLabels = {
