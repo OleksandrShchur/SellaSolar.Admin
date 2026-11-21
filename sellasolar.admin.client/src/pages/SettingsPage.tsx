@@ -157,16 +157,6 @@ export default function SettingsPage() {
 
   return (
     <Box sx={{ maxWidth: 1200, mx: 'auto', pb: 6 }}>
-      {/* Header */}
-      <Box sx={{ mb: 3 }}>
-        <Typography variant="h5" component="h1" fontWeight={700} gutterBottom>
-          Налаштування системи
-        </Typography>
-        <Typography variant="body2" color="text.secondary">
-          Керування брендингом компанії, робочою валютою та реквізитами для формування актів і накладних.
-        </Typography>
-      </Box>
-
       <form onSubmit={handleSaveSettings}>
         <Stack spacing={3}>
           {/* Section 1: Logo */}
