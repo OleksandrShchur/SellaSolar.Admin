@@ -17,12 +17,33 @@ public class SettingsController : ControllerBase
     };
 
     private readonly AppSettingsService _settings;
+    private readonly ProjectReportService _reportService;
     private readonly IWebHostEnvironment _env;
 
-    public SettingsController(AppSettingsService settings, IWebHostEnvironment env)
+    public SettingsController(
+        AppSettingsService settings,
+        ProjectReportService reportService,
+        IWebHostEnvironment env)
     {
         _settings = settings;
+        _reportService = reportService;
         _env = env;
+    }
+
+    [HttpGet("sample-report")]
+    [Authorize(Roles = AppRoles.Admin)]
+    public async Task<IActionResult> GetSampleReport(CancellationToken ct)
+    {
+        var (pdf, fileName) = await _reportService.GenerateSampleAsync(null, ct);
+        return File(pdf, "application/pdf", fileName);
+    }
+
+    [HttpPost("sample-report")]
+    [Authorize(Roles = AppRoles.Admin)]
+    public async Task<IActionResult> PostSampleReport([FromBody] UpdateAppSettingsRequest? request, CancellationToken ct)
+    {
+        var (pdf, fileName) = await _reportService.GenerateSampleAsync(request, ct);
+        return File(pdf, "application/pdf", fileName);
     }
 
     [HttpGet]

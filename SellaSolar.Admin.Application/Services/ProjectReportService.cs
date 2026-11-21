@@ -84,6 +84,65 @@ public class ProjectReportService
         return (pdf, fileName);
     }
 
+    public async Task<(byte[] Pdf, string FileName)> GenerateSampleAsync(
+        UpdateAppSettingsRequest? overrideSettings = null,
+        CancellationToken ct = default)
+    {
+        var settings = await _db.AppSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == 1, ct);
+
+        var companyTitle = !string.IsNullOrWhiteSpace(overrideSettings?.CompanyName)
+            ? overrideSettings.CompanyName
+            : (!string.IsNullOrWhiteSpace(settings?.CompanyName) ? settings.CompanyName : "SELLA SOLAR");
+
+        var currency = !string.IsNullOrWhiteSpace(overrideSettings?.Currency)
+            ? overrideSettings.Currency
+            : (settings?.Currency ?? "USD");
+        var currencySymbol = ResolveCurrencySymbol(currency);
+
+        var sellerLines = overrideSettings is not null
+            ? BuildSellerLinesFromRequest(overrideSettings)
+            : BuildSellerLines(settings);
+
+        var logoPath = ResolveLogoPath(settings?.LogoUrl);
+
+        var sampleProject = new Project
+        {
+            Id = 2,
+            Name = "Сонячна електростанція 30 кВт",
+            CustomerName = "ТОВ «Сонячний Офіс»",
+            Address = "м. Київ, вул. Нижній Вал, 5",
+            CustomerPhone = "0441112233",
+            Status = ProjectStatuses.Completed,
+            CreatedAt = DateTime.Now.AddDays(-14),
+            UpdatedAt = DateTime.Now
+        };
+
+        var sampleLines = new List<ReportLine>
+        {
+            new("Сонячна панель 400Вт", 5500m, 36m, "шт", 198000m),
+            new("Інвертор 5кВт", 20000m, 2m, "шт", 40000m)
+        };
+
+        var generatedAt = DateTime.Now;
+        var pdf = BuildPdf(sampleProject, sampleLines, generatedAt, logoPath, companyTitle, sellerLines, currencySymbol);
+        return (pdf, "akt-sample.pdf");
+    }
+
+    private static IReadOnlyList<string> BuildSellerLinesFromRequest(UpdateAppSettingsRequest request)
+    {
+        var list = new List<string>();
+        if (!string.IsNullOrWhiteSpace(request.SellerName)) list.Add(request.SellerName.Trim());
+        if (!string.IsNullOrWhiteSpace(request.BankName)) list.Add(request.BankName.Trim());
+        if (!string.IsNullOrWhiteSpace(request.Iban)) list.Add($"IBAN: {request.Iban.Trim()}");
+        if (!string.IsNullOrWhiteSpace(request.Edrpou)) list.Add($"ЄДРПОУ: {request.Edrpou.Trim()}");
+        if (!string.IsNullOrWhiteSpace(request.Mfo)) list.Add($"МФО: {request.Mfo.Trim()}");
+        if (!string.IsNullOrWhiteSpace(request.Phone)) list.Add($"тел. {request.Phone.Trim()}");
+        if (!string.IsNullOrWhiteSpace(request.Address)) list.Add(request.Address.Trim());
+        if (!string.IsNullOrWhiteSpace(request.Email)) list.Add($"e.mail: {request.Email.Trim()}");
+
+        return list.Count > 0 ? list : DefaultSellerLines;
+    }
+
     private async Task<Project?> LoadProjectAsync(int projectId, CancellationToken ct) =>
         await _db.Projects
             .AsNoTracking()

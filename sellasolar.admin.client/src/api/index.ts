@@ -1,4 +1,4 @@
-import { apiGet, apiGetBlob, apiSend, apiUpload, type UploadProgress } from './client'
+import { apiGet, apiGetBlob, apiPostBlob, apiSend, apiUpload, type UploadProgress } from './client'
 import type {
   AppRole,
   AppSettings,
@@ -209,4 +209,8 @@ export const settingsApi = {
     return apiUpload<AppSettings>('/api/settings/logo', formData)
   },
   deleteLogo: () => apiSend<AppSettings>('/api/settings/logo', 'DELETE') as Promise<AppSettings>,
+  sampleReport: (body?: UpdateAppSettingsRequest) =>
+    body
+      ? apiPostBlob('/api/settings/sample-report', body)
+      : apiGetBlob('/api/settings/sample-report'),
 }
