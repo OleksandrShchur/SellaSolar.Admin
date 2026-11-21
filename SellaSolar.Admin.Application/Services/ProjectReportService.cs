@@ -254,8 +254,7 @@ public class ProjectReportService
                 return customPath;
         }
 
-        var path = Path.Combine(_env.ContentRootPath, "wwwroot", "assets", "sella-solar-logo.png");
-        return File.Exists(path) ? path : null;
+        return null;
     }
 
     private static IReadOnlyList<string> BuildSellerLines(AppSetting? settings)

@@ -100,15 +100,33 @@ export default function AppLayout() {
         justifyContent: desktopCollapsed ? 'center' : 'flex-start',
       }}
     >
-      <Box
-        component="img"
-        src={logoUrl || '/sella-solar-sticker.png'}
-        alt={companyName || 'Sella Solar'}
-        sx={{ height: 38, width: 'auto', maxWidth: 160, objectFit: 'contain', flexShrink: 0, display: 'block' }}
-      />
-      {!desktopCollapsed && (
-        <Typography variant="caption" color="text.secondary" noWrap>
-          {companyName || 'Sella Solar'}
+      {logoUrl ? (
+        <>
+          <Box
+            component="img"
+            src={logoUrl}
+            alt={companyName || 'Sella Solar'}
+            sx={{ height: 38, width: 'auto', maxWidth: 160, objectFit: 'contain', flexShrink: 0, display: 'block' }}
+          />
+          {!desktopCollapsed && (
+            <Typography variant="caption" color="text.secondary" noWrap>
+              {companyName || 'Sella Solar'}
+            </Typography>
+          )}
+        </>
+      ) : (
+        <Typography
+          variant="subtitle1"
+          fontWeight={800}
+          color="primary.main"
+          sx={{
+            fontFamily: '"Sora", system-ui, sans-serif',
+            letterSpacing: '0.02em',
+            lineHeight: 1.2,
+          }}
+          noWrap
+        >
+          {desktopCollapsed ? (companyName || 'Sella Solar').charAt(0) : (companyName || 'Sella Solar')}
         </Typography>
       )}
     </Toolbar>
@@ -189,11 +207,11 @@ export default function AppLayout() {
             px: { xs: 1.5, sm: 2 },
           }}
         >
-          {isMobile && (
+          {isMobile && logoUrl && (
             <Box
               component="img"
-              src="/sella-solar-sticker.png"
-              alt="Sella Solar"
+              src={logoUrl}
+              alt={companyName || 'Sella Solar'}
               sx={{ height: 36, width: 'auto', flexShrink: 0, display: 'block' }}
             />
           )}

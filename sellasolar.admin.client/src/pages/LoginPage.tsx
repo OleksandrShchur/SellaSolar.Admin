@@ -80,12 +80,14 @@ export default function LoginPage() {
         <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
           <Stack spacing={3} component="form" onSubmit={submit}>
             <Stack spacing={1} alignItems="center" textAlign="center">
-              <Box
-                component="img"
-                src={logoUrl || '/sella-solar-sticker.png'}
-                alt={companyName || 'Sella Solar'}
-                sx={{ height: 72, maxWidth: 220, objectFit: 'contain', display: 'block' }}
-              />
+              {logoUrl && (
+                <Box
+                  component="img"
+                  src={logoUrl}
+                  alt={companyName || 'Sella Solar'}
+                  sx={{ height: 72, maxWidth: 220, objectFit: 'contain', display: 'block', mb: 1 }}
+                />
+              )}
               <Typography variant="h5" fontWeight={800} sx={{ fontFamily: '"Sora", system-ui, sans-serif' }}>
                 {companyName || 'Sella Solar'}
               </Typography>

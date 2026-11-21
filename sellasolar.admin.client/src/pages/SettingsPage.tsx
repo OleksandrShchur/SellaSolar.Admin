@@ -21,6 +21,9 @@ import {
   Snackbar,
   Stack,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
+  Tooltip,
   Typography,
   useMediaQuery,
   useTheme,
@@ -38,6 +41,7 @@ import { settingsApi } from '../api'
 import type { UpdateAppSettingsRequest } from '../api/types'
 import { panelPad, surfaceSx } from '../components/DetailPanel'
 import { formatMoney, getCurrencySymbol } from '../utils/labels'
+import ConfirmDialog from '../components/ConfirmDialog'
 
 const PdfPreview = lazy(() => import('../components/PdfPreview'))
 
@@ -70,6 +74,8 @@ export default function SettingsPage() {
   const [form, setForm] = useState<UpdateAppSettingsRequest>(DEFAULT_SETTINGS)
 
   const [uploadingLogo, setUploadingLogo] = useState(false)
+  const [confirmDeleteLogoOpen, setConfirmDeleteLogoOpen] = useState(false)
+  const [deletingLogo, setDeletingLogo] = useState(false)
   const [saving, setSaving] = useState(false)
 
   // PDF Preview dialog state
@@ -135,25 +141,26 @@ export default function SettingsPage() {
     }
   }
 
-  const handleResetLogo = async () => {
-    setUploadingLogo(true)
+  const handleConfirmDeleteLogo = async () => {
+    setDeletingLogo(true)
     try {
       const updated = await settingsApi.deleteLogo()
       updateSettingsState(updated)
+      setConfirmDeleteLogoOpen(false)
       setSnackbar({
         open: true,
-        message: 'Логотип скинуто до стандартного.',
+        message: 'Логотип успішно видалено.',
         severity: 'info',
       })
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Помилка скидання логотипу'
+      const message = err instanceof Error ? err.message : 'Помилка видалення логотипу'
       setSnackbar({
         open: true,
         message,
         severity: 'error',
       })
     } finally {
-      setUploadingLogo(false)
+      setDeletingLogo(false)
     }
   }
 
@@ -217,7 +224,7 @@ export default function SettingsPage() {
   }
 
   const activeCurrencySymbol = getCurrencySymbol(form.currency)
-  const currentLogoSrc = settings?.logoUrl || '/sella-solar-sticker.png'
+  const currentLogoSrc = settings?.logoUrl || null
 
   const formatPricePreview = (amount: number) => {
     return activeCurrencySymbol === '$' ? `${amount}$` : `${amount} ${activeCurrencySymbol}`
@@ -258,35 +265,53 @@ export default function SettingsPage() {
                   borderRadius: 2,
                   minHeight: 140,
                   borderColor: 'divider',
+                  borderStyle: currentLogoSrc ? 'solid' : 'dashed',
                 }}
               >
-                <Box
-                  component="img"
-                  src={currentLogoSrc}
-                  alt="Current Logo"
-                  sx={{
-                    maxHeight: 70,
-                    maxWidth: '100%',
-                    objectFit: 'contain',
-                    mb: 1.5,
-                  }}
-                />
-                <Chip
-                  size="small"
-                  label={settings?.logoUrl ? 'Власне лого' : 'Стандартне лого'}
-                  color={settings?.logoUrl ? 'primary' : 'default'}
-                  variant={settings?.logoUrl ? 'filled' : 'outlined'}
-                />
+                {currentLogoSrc ? (
+                  <>
+                    <Box
+                      component="img"
+                      src={currentLogoSrc}
+                      alt="Логотип порталу"
+                      sx={{
+                        maxHeight: 70,
+                        maxWidth: '100%',
+                        objectFit: 'contain',
+                        mb: 1.5,
+                      }}
+                    />
+                    <Chip
+                      size="small"
+                      label="Логотип завантажено"
+                      color="success"
+                      variant="filled"
+                    />
+                  </>
+                ) : (
+                  <>
+                    <ImageOutlinedIcon sx={{ fontSize: 44, color: 'text.disabled', mb: 1 }} />
+                    <Typography variant="body2" color="text.secondary" fontWeight={500} sx={{ mb: 1 }}>
+                      Логотип не встановлено
+                    </Typography>
+                    <Chip
+                      size="small"
+                      label="Без логотипу"
+                      color="default"
+                      variant="outlined"
+                    />
+                  </>
+                )}
               </Paper>
 
               {/* Upload Actions & Instructions */}
               <Stack spacing={1.5}>
                 <Typography variant="body2" fontWeight={600}>
-                  Оновлення файлу логотипу
+                  Керування логотипом
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                  Завантажене зображення автоматично замінює стандартний логотип у навігаційній панелі,
-                  на екрані входу та у згенерованих PDF-актах.
+                  Завантажене зображення використовується у навігаційній панелі, на екрані входу та у
+                  згенерованих PDF-актах. Якщо логотип не завантажено — відображається лише назва компанії.
                 </Typography>
 
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ pt: 1 }}>
@@ -296,7 +321,11 @@ export default function SettingsPage() {
                     startIcon={uploadingLogo ? <CircularProgress size={18} color="inherit" /> : <CloudUploadIcon />}
                     disabled={uploadingLogo}
                   >
-                    {uploadingLogo ? 'Завантаження...' : 'Завантажити нове лого'}
+                    {uploadingLogo
+                      ? 'Завантаження...'
+                      : currentLogoSrc
+                        ? 'Завантажити новий логотип'
+                        : 'Завантажити логотип'}
                     <input
                       type="file"
                       hidden
@@ -305,15 +334,15 @@ export default function SettingsPage() {
                     />
                   </Button>
 
-                  {settings?.logoUrl && (
+                  {currentLogoSrc && (
                     <Button
                       variant="outlined"
-                      color="secondary"
+                      color="error"
                       startIcon={<DeleteOutlineIcon />}
-                      onClick={handleResetLogo}
-                      disabled={uploadingLogo}
+                      onClick={() => setConfirmDeleteLogoOpen(true)}
+                      disabled={uploadingLogo || deletingLogo}
                     >
-                      Скинути до стандартного
+                      Видалити логотип
                     </Button>
                   )}
                 </Stack>
@@ -326,90 +355,110 @@ export default function SettingsPage() {
 
           {/* Section 2: Currency */}
           <Box sx={{ p: panelPad, ...surfaceSx }}>
-            <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 2 }}>
-              <AttachMoneyIcon color="primary" />
-              <Typography variant="h6" fontWeight={700}>
-                Основна валюта системи
-              </Typography>
-            </Stack>
-            <Divider sx={{ mb: 2.5 }} />
-
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-              Оберіть валюту, яка використовуватиметься для відображення вартості матеріалів, робіт,
-              витрат та у підсумкових актах і накладних.
-            </Typography>
-
-            <Box
-              sx={{
-                display: 'grid',
-                gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' },
-                gap: 2,
-                mb: 2.5,
-              }}
+            <Stack
+              direction={{ xs: 'column', md: 'row' }}
+              justifyContent="space-between"
+              alignItems={{ xs: 'flex-start', md: 'center' }}
+              spacing={2}
             >
-              {CURRENCY_OPTIONS.map((item) => {
-                const isSelected = form.currency === item.code
-                return (
-                  <Paper
-                    key={item.code}
-                    onClick={() => handleFieldChange('currency', item.code)}
-                    variant="outlined"
-                    sx={{
-                      p: 2,
-                      cursor: 'pointer',
-                      borderRadius: 2,
-                      border: '2px solid',
-                      borderColor: isSelected ? 'primary.main' : 'divider',
-                      bgcolor: isSelected ? 'action.selected' : 'background.paper',
+              <Box sx={{ maxWidth: 580 }}>
+                <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 0.5 }}>
+                  <AttachMoneyIcon color="primary" />
+                  <Typography variant="h6" fontWeight={700}>
+                    Основна валюта системи
+                  </Typography>
+                </Stack>
+                <Typography variant="body2" color="text.secondary">
+                  Валюта за замовчуванням для цін на складі, розрахунків у проєктах та формування друкованих актів.
+                </Typography>
+              </Box>
+
+              <Stack
+                direction={{ xs: 'column', sm: 'row' }}
+                alignItems={{ xs: 'stretch', sm: 'center' }}
+                spacing={1.5}
+                sx={{ width: { xs: '100%', md: 'auto' } }}
+              >
+                <ToggleButtonGroup
+                  value={form.currency}
+                  exclusive
+                  onChange={(_, val) => {
+                    if (val) handleFieldChange('currency', val)
+                  }}
+                  aria-label="Основна валюта системи"
+                  sx={{
+                    bgcolor: '#FFFFFF',
+                    borderRadius: '9999px',
+                    p: '4px',
+                    border: '1px solid',
+                    borderColor: 'divider',
+                    display: 'flex',
+                    '& .MuiToggleButton-root': {
+                      flex: { xs: 1, sm: 'none' },
+                      px: { xs: 2, sm: 2.25 },
+                      py: 0.85,
+                      textTransform: 'none',
+                      fontWeight: 600,
+                      fontSize: '0.875rem',
+                      borderRadius: '9999px !important',
+                      border: 'none',
+                      color: 'text.secondary',
                       transition: 'all 0.15s ease-in-out',
                       '&:hover': {
-                        borderColor: isSelected ? 'primary.dark' : 'primary.light',
                         bgcolor: 'action.hover',
+                        color: 'text.primary',
                       },
-                    }}
-                  >
-                    <Stack direction="row" justifyContent="space-between" alignItems="center">
-                      <Box>
-                        <Typography variant="subtitle1" fontWeight={700}>
-                          {item.label}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          {item.title}
-                        </Typography>
-                      </Box>
-                      <Chip
-                        label={item.symbol}
-                        size="small"
-                        color={isSelected ? 'primary' : 'default'}
-                        sx={{ fontWeight: 700 }}
-                      />
-                    </Stack>
-                  </Paper>
-                )
-              })}
-            </Box>
+                      '&.Mui-selected': {
+                        bgcolor: 'primary.main',
+                        color: 'primary.contrastText',
+                        fontWeight: 700,
+                        boxShadow: '0 1px 3px rgba(0,0,0,0.12)',
+                        '&:hover': {
+                          bgcolor: 'primary.dark',
+                        },
+                      },
+                    },
+                  }}
+                >
+                  {CURRENCY_OPTIONS.map((item) => (
+                    <Tooltip key={item.code} title={item.title} arrow placement="top">
+                      <ToggleButton value={item.code}>
+                        <Stack direction="row" alignItems="center" spacing={0.75} justifyContent="center">
+                          <Typography component="span" fontWeight={800} fontSize="0.95rem">
+                            {item.symbol}
+                          </Typography>
+                          <Typography component="span" fontWeight="inherit" fontSize="0.875rem">
+                            {item.code}
+                          </Typography>
+                        </Stack>
+                      </ToggleButton>
+                    </Tooltip>
+                  ))}
+                </ToggleButtonGroup>
 
-            {/* Currency Preview Bar */}
-            <Paper
-              variant="outlined"
-              sx={{
-                p: 1.5,
-                bgcolor: 'background.default',
-                borderRadius: 1.5,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: 1.5,
-              }}
-            >
-              <Typography variant="body2" color="text.secondary">
-                Приклад відображення суми в системі:
-              </Typography>
-              <Typography variant="body2" fontWeight={700}>
-                {formatMoney(15800, form.currency)} &nbsp;·&nbsp; {formatMoney(245.5, form.currency)}
-              </Typography>
-            </Paper>
+                <Paper
+                  variant="outlined"
+                  sx={{
+                    px: 1.75,
+                    py: 0.85,
+                    bgcolor: '#FFFFFF',
+                    borderRadius: '9999px',
+                    borderColor: 'divider',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: { xs: 'space-between', sm: 'center' },
+                    gap: 1,
+                  }}
+                >
+                  <Typography variant="caption" color="text.secondary">
+                    Зразок:
+                  </Typography>
+                  <Typography variant="body2" fontWeight={700}>
+                    {formatMoney(15800, form.currency)}
+                  </Typography>
+                </Paper>
+              </Stack>
+            </Stack>
           </Box>
 
           {/* Section 3: Company & Payment Information Form */}
@@ -560,7 +609,7 @@ export default function SettingsPage() {
               >
                 {/* Document Header */}
                 <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
-                  <Box sx={{ flex: 1, textAlign: 'center', pl: 6 }}>
+                  <Box sx={{ flex: 1, textAlign: 'center', pl: currentLogoSrc ? 6 : 0 }}>
                     <Typography
                       sx={{
                         fontSize: '1.75rem',
@@ -586,14 +635,16 @@ export default function SettingsPage() {
                       {'АКТ ПРИЙМАННЯ-ПЕРЕДАЧІ ОБЛАДНАННЯ\nТА ВИКОНАНИХ РОБІТ №2'}
                     </Typography>
                   </Box>
-                  <Box sx={{ width: 60, flexShrink: 0, textAlign: 'right' }}>
-                    <Box
-                      component="img"
-                      src={currentLogoSrc}
-                      alt="Logo"
-                      sx={{ maxHeight: 48, maxWidth: 60, objectFit: 'contain' }}
-                    />
-                  </Box>
+                  {currentLogoSrc && (
+                    <Box sx={{ width: 60, flexShrink: 0, textAlign: 'right' }}>
+                      <Box
+                        component="img"
+                        src={currentLogoSrc}
+                        alt="Logo"
+                        sx={{ maxHeight: 48, maxWidth: 60, objectFit: 'contain' }}
+                      />
+                    </Box>
+                  )}
                 </Box>
 
                 {/* Orange brand bar */}
@@ -902,6 +953,20 @@ export default function SettingsPage() {
           </Button>
         </DialogActions>
       </Dialog>
+
+      {/* Confirm Delete Logo Dialog */}
+      <ConfirmDialog
+        open={confirmDeleteLogoOpen}
+        title="Видалити логотип?"
+        message="Ви впевнені, що хочете видалити логотип? Портал, екран входу та згенеровані акти відображатимуться без логотипу."
+        confirmLabel="Видалити"
+        confirmingLabel="Видалення…"
+        cancelLabel="Скасувати"
+        confirmColor="error"
+        confirming={deletingLogo}
+        onCancel={() => !deletingLogo && setConfirmDeleteLogoOpen(false)}
+        onConfirm={handleConfirmDeleteLogo}
+      />
 
       {/* Snackbar feedback */}
       <Snackbar
