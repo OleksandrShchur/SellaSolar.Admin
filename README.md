@@ -109,7 +109,9 @@ dotnet ef dbcontext scaffold `
   --table ProjectWorkers `
   --table WarehouseItems `
   --table WarehouseStockLots `
-  --table ProjectItemLotAllocations
+  --table ProjectItemLotAllocations `
+  --table ProjectExpenses `
+  --table AppSettings
 ```
 
 Do **not** scaffold `AspNet*` / `AuthSecurityLogs` into the Data project (Identity owns those).

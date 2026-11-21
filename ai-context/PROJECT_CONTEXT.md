@@ -74,6 +74,7 @@ Controllers stay thin: call Application services, map exceptions to HTTP.
 | `ProjectExpenses` | Manual project costs (category, amount, optional date/notes); stock costs stay derived from allocations |
 | `ProjectWorkers` | Assigns `AspNetUsers` to a project (`UserId` NVARCHAR(450)) |
 | `WarehouseItems` | Catalog inventory identity: qty summary, unit, category, low-stock |
+| `AppSettings` | Portal configuration: company/seller name, bank, IBAN, EDRPOU, MFO, phone, address, email, logo URL, currency |
 
 ### Project status values
 
@@ -169,7 +170,7 @@ Registered in `InfrastructureServiceCollectionExtensions`.
 
 | Route | Role |
 |-------|------|
-| `/projects`, `/warehouse`, `/users` | Admin |
+| `/projects`, `/warehouse`, `/users`, `/settings` | Admin |
 | `/my-jobs` | Worker (and Admin can also view assigned jobs API) |
 | `/login` | Public |
 
@@ -217,7 +218,16 @@ List DTO **omits price**; prices only via lots on detail.
 
 ### Users — `/api/users` (Admin)
 
-List/create/update, reset-password, activate/deactivate, block/unblock.  
+List/create/update, reset-password, activate/deactivate, block/unblock.
+
+### Settings — `/api/settings`
+
+| Method | Path | Role | Notes |
+|--------|------|------|-------|
+| GET | `/` | Public | Get portal settings (branding, currency, seller/payment info) |
+| PUT | `/` | Admin | Update settings |
+| POST | `/logo` | Admin | Upload portal logo (image up to 10MB) |
+| DELETE | `/logo` | Admin | Reset logo to default |  
 `GET /api/users/workers` — workers for project assignment (policy `CanManageProjects`).
 
 ### My jobs — `/api/my-jobs` (Admin + Worker)
@@ -283,10 +293,14 @@ Legacy note: `WorkersPage.tsx` may still exist on disk but is **not** routed; us
 | `014_WarehouseStockLots.sql` | Lots + allocations; migrate on-hand stock → one lot; soft-reserve open lines |
 | `015_ProjectExpenses.sql` | Manual project expenses table |
 | `016_ProjectItemCostFromStock.sql` | Persist `CostFromStock` on ProjectItems; backfill legacy completed lines |
+| `017_UserCardNumber.sql` | Bank card number on AspNetUsers |
+| `018_WarehouseLotUnitSellPrice.sql` | UnitSellPrice on WarehouseStockLots + SellFromStock on ProjectItems |
+| `019_UnitSellPriceNotBelowUnitCost.sql` | Check constraint: UnitSellPrice >= UnitCost |
+| `020_AppSettings.sql` | AppSettings table for branding, currency, and invoice seller/payment info |
 
-Next new script should be `017_...`.
+Next new script should be `021_...`.
 
-After schema changes, re-scaffold only domain tables (see root `README.md` for the exact `dotnet ef dbcontext scaffold` command). Include `WarehouseStockLots`, `ProjectItemLotAllocations`, `ProjectExpenses`, and `ProjectItems.CostFromStock`.
+After schema changes, re-scaffold only domain tables (see root `README.md` for the exact `dotnet ef dbcontext scaffold` command). Include `WarehouseStockLots`, `ProjectItemLotAllocations`, `ProjectExpenses`, `ProjectItems.CostFromStock`, and `AppSettings`.
 
 ---
 
@@ -299,6 +313,8 @@ After schema changes, re-scaffold only domain tables (see root `README.md` for t
 | `WarehouseService` | Warehouse CRUD / categories / usage |
 | `AuthService` | Login/logout/me/change-password |
 | `UserManagementService` | Employee CRUD, roles, block/activate, reset password |
+| `ProjectReportService` | Dynamic PDF Akt generation using AppSettings |
+| `AppSettingsService` | Portal configuration (logo, currency, seller/payment info) |
 
 Registered scoped in `ApplicationServiceCollectionExtensions`.
 
