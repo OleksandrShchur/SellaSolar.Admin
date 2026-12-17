@@ -148,6 +148,95 @@ export const phoneInputHelperText = (value: string) => {
   return 'Формат: 0XX XXX XX XX'
 }
 
+const CONTACT_PHONE_HINT = 'Формат: 0XXXXXXXXX, 380XXXXXXXXX або +380XXXXXXXXX'
+const CONTACT_PHONE_MAX_DIGITS = 12
+
+function formatIntlContactPhone(digits: string, withPlus: boolean): string {
+  if (!digits.startsWith('380')) {
+    return (withPlus ? '+' : '') + digits
+  }
+
+  const country = withPlus ? '+380' : '380'
+  const rest = digits.slice(3, 12)
+  if (!rest) return country
+
+  const parts = [
+    rest.slice(0, 2),
+    rest.slice(2, 5),
+    rest.slice(5, 7),
+    rest.slice(7, 9),
+  ].filter((part) => part.length > 0)
+
+  return `${country} ${parts.join(' ')}`
+}
+
+/**
+ * Formats contact phone for input/display.
+ * Accepts `0…`, `380…`, and `+380…`; inserts spaces automatically.
+ * Letters and other junk are dropped — spaces are not typed manually.
+ */
+export const formatContactPhoneInput = (raw?: string | null): string => {
+  const input = raw ?? ''
+  const wantsPlus = /^\s*\+/.test(input)
+  const digits = digitsOnly(input).slice(0, CONTACT_PHONE_MAX_DIGITS)
+
+  if (!digits) return wantsPlus ? '+' : ''
+
+  if (wantsPlus) return formatIntlContactPhone(digits, true)
+  if (digits.startsWith('380')) return formatIntlContactPhone(digits, false)
+  if (digits.startsWith('0')) return formatPhoneInput(digits.slice(0, 10))
+
+  return digits
+}
+
+/** @deprecated Prefer formatContactPhoneInput — kept as alias for existing call sites. */
+export const sanitizeContactPhoneInput = formatContactPhoneInput
+
+/** True when the contact phone is a complete UA mobile in 0… / 380… / +380… form. */
+export const isContactPhoneValid = (value: string): boolean =>
+  getContactPhoneValidationError(value) === null
+
+/** Validation message for contact phone, or `null` when valid. */
+export const getContactPhoneValidationError = (value: string): string | null => {
+  const trimmed = value.trim()
+  if (!trimmed) return "Обов'язкове поле"
+
+  if (/[^\d\s+]/.test(trimmed) || (trimmed.includes('+') && !trimmed.startsWith('+'))) {
+    return invalidNumericCharMessage
+  }
+
+  const hasPlus = trimmed.startsWith('+')
+  const digits = digitsOnly(trimmed)
+
+  if (!digits) return "Обов'язкове поле"
+
+  if (hasPlus) {
+    if (!digits.startsWith('380')) {
+      return digits.length >= 3 ? 'За плюсом має бути код 380' : 'Неповний номер телефону'
+    }
+    if (digits.length < 12) return 'Неповний номер телефону'
+    if (digits.length === 12) return null
+    return CONTACT_PHONE_HINT
+  }
+
+  if (digits.startsWith('380')) {
+    if (digits.length < 12) return 'Неповний номер телефону'
+    if (digits.length === 12) return null
+    return CONTACT_PHONE_HINT
+  }
+
+  if (digits.startsWith('0')) {
+    if (digits.length < 10) return 'Неповний номер телефону'
+    if (digits.length === 10) return null
+    return 'Для локального номера потрібно рівно 10 цифр (0XXXXXXXXX)'
+  }
+
+  return CONTACT_PHONE_HINT
+}
+
+export const contactPhoneHelperText = (value: string): string =>
+  getContactPhoneValidationError(value) ?? CONTACT_PHONE_HINT
+
 /** Formats UA mobile as `0XX XXX XX XX` (digits only in storage). */
 export const formatPhone = (value?: string | null) => {
   if (!value) return '—'

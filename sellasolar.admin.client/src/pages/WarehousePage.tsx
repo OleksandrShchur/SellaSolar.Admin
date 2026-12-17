@@ -42,6 +42,9 @@ import AddFab from '../components/AddFab'
 import { surfaceSx, panelPad, dataGridSx } from '../components/DetailPanel'
 import { CardListSkeleton } from '../components/PageSkeletons'
 import RowActionsMenu, { type RowActionItem } from '../components/RowActionsMenu'
+import { AnimatePresence, AnimatedList, AnimatedListItem } from '../motion/AnimatedList'
+import AnimatedNumber from '../motion/AnimatedNumber'
+import SpotlightSurface from '../motion/SpotlightSurface'
 
 type StockFilter = 'all' | 'low' | 'order'
 
@@ -149,20 +152,37 @@ export default function WarehousePage() {
       field: 'quantityInStock',
       headerName: inventoryLabels.onHand,
       width: 130,
-      valueGetter: (_value, row) => `${formatNumber(row.quantityInStock)} ${row.unit}`,
+      renderCell: (params) => (
+        <Box sx={{ display: 'flex', alignItems: 'center', height: '100%' }}>
+          <AnimatedNumber value={params.row.quantityInStock} format={(n) => `${formatNumber(n)} ${params.row.unit}`} />
+        </Box>
+      ),
     },
     {
       field: 'quantityAvailable',
       headerName: inventoryLabels.available,
       width: 130,
-      valueGetter: (_value, row) => `${formatNumber(row.quantityAvailable)} ${row.unit}`,
+      renderCell: (params) => (
+        <Box sx={{ display: 'flex', alignItems: 'center', height: '100%' }}>
+          <AnimatedNumber value={params.row.quantityAvailable} format={(n) => `${formatNumber(n)} ${params.row.unit}`} />
+        </Box>
+      ),
     },
     {
       field: 'quantityToOrder',
       headerName: inventoryLabels.toOrder,
       width: 120,
-      valueGetter: (_value, row) =>
-        row.quantityToOrder > 0 ? `${formatNumber(row.quantityToOrder)} ${row.unit}` : '—',
+      renderCell: (params) =>
+        params.row.quantityToOrder > 0 ? (
+          <Box sx={{ display: 'flex', alignItems: 'center', height: '100%' }}>
+            <AnimatedNumber
+              value={params.row.quantityToOrder}
+              format={(n) => `${formatNumber(n)} ${params.row.unit}`}
+            />
+          </Box>
+        ) : (
+          '—'
+        ),
     },
     {
       field: 'isLowStock',
@@ -457,7 +477,7 @@ export default function WarehousePage() {
             <Chip
               size="small"
               color="error"
-              label={purchaseRequests.length}
+              label={<AnimatedNumber value={purchaseRequests.length} />}
               sx={{ height: 22, minWidth: 28, fontWeight: 800 }}
             />
             <Box flex={1} />
@@ -558,48 +578,62 @@ export default function WarehousePage() {
         loading ? (
           <CardListSkeleton lines={1} />
         ) : (
-          <Stack spacing={1.5}>
-            {rows.length === 0 && !purchaseRequests.length && (
-              <Typography color="text.secondary">Позицій не знайдено</Typography>
-            )}
-            {rows.map((row) => (
-              <Card
-                key={row.id}
-                variant="outlined"
-                sx={{
-                  '&:hover': { boxShadow: 1 },
-                  ...(row.quantityToOrder > 0
-                    ? { borderColor: 'error.light', bgcolor: 'rgba(211, 47, 47, 0.03)' }
-                    : {}),
-                }}
-              >
-                <CardActionArea onClick={() => navigate(`/warehouse/${row.id}`)}>
-                  <CardContent sx={{ '&:last-child': { pb: 2 } }}>
-                    <Typography fontWeight={700} noWrap>
-                      {row.name}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" mt={0.5}>
-                      {row.category} · {inventoryLabels.onHand}: {formatNumber(row.quantityInStock)}{' '}
-                      {row.unit} · {inventoryLabels.available}: {formatNumber(row.quantityAvailable)}{' '}
-                      {row.unit}
-                      {row.quantityToOrder > 0
-                        ? ` · ${inventoryLabels.toOrder}: ${formatNumber(row.quantityToOrder)}`
-                        : ''}
-                    </Typography>
-                    <Stack direction="row" spacing={1} mt={1.25} flexWrap="wrap" useFlexGap>
-                      {row.quantityToOrder > 0 ? (
-                        <Chip size="small" color="error" label={inventoryLabels.needsOrder} />
-                      ) : row.isLowStock ? (
-                        <Chip size="small" color="warning" label="Низький" />
-                      ) : (
-                        <Chip size="small" color="success" variant="outlined" label="OK" />
-                      )}
-                    </Stack>
-                  </CardContent>
-                </CardActionArea>
-              </Card>
-            ))}
-          </Stack>
+          <AnimatedList>
+            <Stack spacing={1.5}>
+              {rows.length === 0 && !purchaseRequests.length && (
+                <Typography color="text.secondary">Позицій не знайдено</Typography>
+              )}
+              <AnimatePresence initial={false} mode="popLayout">
+                {rows.map((row) => (
+                  <AnimatedListItem key={row.id} id={row.id}>
+                    <SpotlightSurface radius={200} intensity={0.1} sx={{ borderRadius: 2 }}>
+                      <Card
+                        variant="outlined"
+                        sx={{
+                          bgcolor: 'transparent',
+                          '&:hover': { boxShadow: 1 },
+                          ...(row.quantityToOrder > 0
+                            ? { borderColor: 'error.light', bgcolor: 'rgba(211, 47, 47, 0.03)' }
+                            : {}),
+                        }}
+                      >
+                        <CardActionArea onClick={() => navigate(`/warehouse/${row.id}`)}>
+                          <CardContent sx={{ '&:last-child': { pb: 2 } }}>
+                            <Typography fontWeight={700} noWrap>
+                              {row.name}
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary" mt={0.5} component="div">
+                              {row.category} · {inventoryLabels.onHand}:{' '}
+                              <AnimatedNumber value={row.quantityInStock} format={(n) => formatNumber(n)} />{' '}
+                              {row.unit} · {inventoryLabels.available}:{' '}
+                              <AnimatedNumber value={row.quantityAvailable} format={(n) => formatNumber(n)} />{' '}
+                              {row.unit}
+                              {row.quantityToOrder > 0 ? (
+                                <>
+                                  {' '}
+                                  · {inventoryLabels.toOrder}:{' '}
+                                  <AnimatedNumber value={row.quantityToOrder} format={(n) => formatNumber(n)} />
+                                </>
+                              ) : null}
+                            </Typography>
+                            <Stack direction="row" spacing={1} mt={1.25} flexWrap="wrap" useFlexGap>
+                              {row.quantityToOrder > 0 ? (
+                                <Chip size="small" color="error" label={inventoryLabels.needsOrder} />
+                              ) : row.isLowStock ? (
+                                <Chip size="small" color="warning" label="Низький" />
+                              ) : (
+                                <Chip size="small" color="success" variant="outlined" label="OK" />
+                              )}
+                            </Stack>
+                          </CardContent>
+                        </CardActionArea>
+                      </Card>
+                    </SpotlightSurface>
+                  </AnimatedListItem>
+                ))}
+              </AnimatePresence>
+            </Stack>
+          </AnimatedList>
         )
       ) : (
         <Box

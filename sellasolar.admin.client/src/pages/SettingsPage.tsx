@@ -3,53 +3,76 @@ import {
   Suspense,
   useEffect,
   useState,
-  type ChangeEvent,
   type FormEvent,
 } from 'react'
 import {
   Alert,
   Box,
   Button,
-  Chip,
   CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
   Divider,
-  Paper,
+  IconButton,
   Snackbar,
   Stack,
   TextField,
-  ToggleButton,
-  ToggleButtonGroup,
   Tooltip,
   Typography,
   useMediaQuery,
   useTheme,
 } from '@mui/material'
-import CloudUploadIcon from '@mui/icons-material/CloudUpload'
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
-import SaveOutlinedIcon from '@mui/icons-material/SaveOutlined'
-import AttachMoneyIcon from '@mui/icons-material/AttachMoney'
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong'
-import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined'
 import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf'
 import DownloadIcon from '@mui/icons-material/Download'
 import { useSettings } from '../settings/SettingsContext'
 import { settingsApi } from '../api'
 import type { UpdateAppSettingsRequest } from '../api/types'
-import { panelPad, surfaceSx } from '../components/DetailPanel'
-import { formatMoney, getCurrencySymbol } from '../utils/labels'
-import ConfirmDialog from '../components/ConfirmDialog'
+import {
+  DetailField,
+  DetailFieldGrid,
+  panelPad,
+  surfaceSx,
+} from '../components/DetailPanel'
+import {
+  digitsOnly,
+  formatContactPhoneInput,
+  getContactPhoneValidationError,
+} from '../utils/labels'
 
 const PdfPreview = lazy(() => import('../components/PdfPreview'))
 
-const CURRENCY_OPTIONS = [
-  { code: 'USD', symbol: '$', label: 'USD ($)', title: 'Долар США' },
-  { code: 'UAH', symbol: '₴', label: 'UAH (₴)', title: 'Гривня' },
-  { code: 'EUR', symbol: '€', label: 'EUR (€)', title: 'Євро' },
+/** Invisible placeholder that still occupies one FormHelperText line. */
+const FIELD_HELPER_SPACE = '\u00a0'
+const REQUIRED_FIELD_MESSAGE = "Обов'язкове поле"
+
+type SettingsTextField = Exclude<keyof UpdateAppSettingsRequest, 'currency'>
+
+const SETTINGS_TEXT_FIELDS: SettingsTextField[] = [
+  'companyName',
+  'sellerName',
+  'bankName',
+  'iban',
+  'edrpou',
+  'mfo',
+  'phone',
+  'email',
+  'address',
 ]
+
+/** Keeps one error-line under every field so the layout never jumps. */
+const fieldHelperSx = {
+  '& .MuiFormHelperText-root': {
+    marginTop: '0px',
+    marginBottom: '10px',
+    minHeight: 20,
+    lineHeight: '20px',
+    overflow: 'hidden',
+  },
+} as const
 
 const DEFAULT_SETTINGS: UpdateAppSettingsRequest = {
   companyName: 'SELLA SOLAR',
@@ -64,7 +87,20 @@ const DEFAULT_SETTINGS: UpdateAppSettingsRequest = {
   currency: 'USD',
 }
 
-const BRAND_ORANGE = '#E6670C'
+function toForm(settings: Partial<UpdateAppSettingsRequest> | null | undefined): UpdateAppSettingsRequest {
+  return {
+    companyName: settings?.companyName || DEFAULT_SETTINGS.companyName,
+    sellerName: settings?.sellerName || DEFAULT_SETTINGS.sellerName,
+    bankName: settings?.bankName || DEFAULT_SETTINGS.bankName,
+    iban: settings?.iban || DEFAULT_SETTINGS.iban,
+    edrpou: digitsOnly(settings?.edrpou || DEFAULT_SETTINGS.edrpou),
+    mfo: digitsOnly(settings?.mfo || DEFAULT_SETTINGS.mfo),
+    phone: formatContactPhoneInput(settings?.phone || DEFAULT_SETTINGS.phone),
+    address: settings?.address || DEFAULT_SETTINGS.address,
+    email: settings?.email || DEFAULT_SETTINGS.email,
+    currency: settings?.currency || DEFAULT_SETTINGS.currency,
+  }
+}
 
 export default function SettingsPage() {
   const theme = useTheme()
@@ -72,11 +108,10 @@ export default function SettingsPage() {
   const { settings, updateSettingsState } = useSettings()
 
   const [form, setForm] = useState<UpdateAppSettingsRequest>(DEFAULT_SETTINGS)
-
-  const [uploadingLogo, setUploadingLogo] = useState(false)
-  const [confirmDeleteLogoOpen, setConfirmDeleteLogoOpen] = useState(false)
-  const [deletingLogo, setDeletingLogo] = useState(false)
+  const [editSnapshot, setEditSnapshot] = useState<UpdateAppSettingsRequest | null>(null)
+  const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [touched, setTouched] = useState<Partial<Record<SettingsTextField, boolean>>>({})
 
   // PDF Preview dialog state
   const [pdfGenerating, setPdfGenerating] = useState(false)
@@ -95,81 +130,74 @@ export default function SettingsPage() {
   })
 
   useEffect(() => {
-    if (settings) {
-      setForm({
-        companyName: settings.companyName || DEFAULT_SETTINGS.companyName,
-        sellerName: settings.sellerName || DEFAULT_SETTINGS.sellerName,
-        bankName: settings.bankName || DEFAULT_SETTINGS.bankName,
-        iban: settings.iban || DEFAULT_SETTINGS.iban,
-        edrpou: settings.edrpou || DEFAULT_SETTINGS.edrpou,
-        mfo: settings.mfo || DEFAULT_SETTINGS.mfo,
-        phone: settings.phone || DEFAULT_SETTINGS.phone,
-        address: settings.address || DEFAULT_SETTINGS.address,
-        email: settings.email || DEFAULT_SETTINGS.email,
-        currency: settings.currency || DEFAULT_SETTINGS.currency,
-      })
+    if (settings && !editing) {
+      setForm(toForm(settings))
     }
-  }, [settings])
+  }, [settings, editing])
 
   const handleFieldChange = (field: keyof UpdateAppSettingsRequest, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }))
   }
 
-  const handleLogoUpload = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
+  const markTouched = (field: SettingsTextField) => {
+    setTouched((prev) => (prev[field] ? prev : { ...prev, [field]: true }))
+  }
 
-    setUploadingLogo(true)
-    try {
-      const updated = await settingsApi.uploadLogo(file)
-      updateSettingsState(updated)
-      setSnackbar({
-        open: true,
-        message: 'Логотип успішно оновлено!',
-        severity: 'success',
-      })
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Помилка завантаження логотипу'
-      setSnackbar({
-        open: true,
-        message,
-        severity: 'error',
-      })
-    } finally {
-      setUploadingLogo(false)
-      e.target.value = ''
+  const getFieldError = (field: SettingsTextField): string | null => {
+    if (field === 'phone') return getContactPhoneValidationError(form.phone)
+    if (!form[field].trim()) return REQUIRED_FIELD_MESSAGE
+    return null
+  }
+
+  const fieldErrorProps = (field: SettingsTextField) => {
+    const message = getFieldError(field)
+    const show = !!touched[field] && !!message
+    return {
+      error: show,
+      helperText: show && message ? message : FIELD_HELPER_SPACE,
+      onBlur: () => markTouched(field),
     }
   }
 
-  const handleConfirmDeleteLogo = async () => {
-    setDeletingLogo(true)
-    try {
-      const updated = await settingsApi.deleteLogo()
-      updateSettingsState(updated)
-      setConfirmDeleteLogoOpen(false)
-      setSnackbar({
-        open: true,
-        message: 'Логотип успішно видалено.',
-        severity: 'info',
-      })
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Помилка видалення логотипу'
-      setSnackbar({
-        open: true,
-        message,
-        severity: 'error',
-      })
-    } finally {
-      setDeletingLogo(false)
-    }
+  const handleStartEdit = () => {
+    const next = toForm(settings)
+    setForm(next)
+    setEditSnapshot(next)
+    setTouched({})
+    setEditing(true)
   }
+
+  const handleCancelEdit = () => {
+    setForm(toForm(settings))
+    setEditSnapshot(null)
+    setTouched({})
+    setEditing(false)
+  }
+
+  const isDirty =
+    editSnapshot != null && JSON.stringify(form) !== JSON.stringify(editSnapshot)
+  const formValid = SETTINGS_TEXT_FIELDS.every((field) => getFieldError(field) === null)
+  const canSave = isDirty && formValid
 
   const handleSaveSettings = async (e: FormEvent) => {
     e.preventDefault()
+    if (!editing) return
+
+    const allTouched = Object.fromEntries(SETTINGS_TEXT_FIELDS.map((field) => [field, true])) as Record<
+      SettingsTextField,
+      boolean
+    >
+    setTouched(allTouched)
+    if (!canSave) return
+
     setSaving(true)
     try {
       const updated = await settingsApi.update(form)
       updateSettingsState(updated)
+      setForm(toForm(updated))
+      setEditSnapshot(null)
+      setTouched({})
+      setEditing(false)
       setSnackbar({
         open: true,
         message: 'Налаштування успішно збережено!',
@@ -223,353 +251,215 @@ export default function SettingsPage() {
     a.remove()
   }
 
-  const activeCurrencySymbol = getCurrencySymbol(form.currency)
-  const currentLogoSrc = settings?.logoUrl || null
-
-  const formatPricePreview = (amount: number) => {
-    return activeCurrencySymbol === '$' ? `${amount}$` : `${amount} ${activeCurrencySymbol}`
-  }
-
   return (
     <>
-      <form onSubmit={handleSaveSettings}>
+      <form onSubmit={handleSaveSettings} noValidate>
         <Stack spacing={2.5}>
-          {/* Section 1: Logo */}
-          <Box sx={{ p: panelPad, ...surfaceSx }}>
-            <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 2 }}>
-              <ImageOutlinedIcon color="primary" />
-              <Typography variant="h6" fontWeight={700}>
-                Логотип порталу та актів
-              </Typography>
-            </Stack>
-            <Divider sx={{ mb: 2.5 }} />
-
-            <Box
-              sx={{
-                display: 'grid',
-                gridTemplateColumns: { xs: '1fr', md: '280px 1fr' },
-                gap: 3,
-                alignItems: 'center',
-              }}
-            >
-              {/* Logo Display Box */}
-              <Paper
-                variant="outlined"
-                sx={{
-                  p: 2,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  bgcolor: '#FFFFFF',
-                  borderRadius: 2,
-                  minHeight: 140,
-                  borderColor: 'divider',
-                  borderStyle: currentLogoSrc ? 'solid' : 'dashed',
-                }}
-              >
-                {currentLogoSrc ? (
-                  <>
-                    <Box
-                      component="img"
-                      src={currentLogoSrc}
-                      alt="Логотип порталу"
-                      sx={{
-                        maxHeight: 70,
-                        maxWidth: '100%',
-                        objectFit: 'contain',
-                        mb: 1.5,
-                      }}
-                    />
-                    <Chip
-                      size="small"
-                      label="Логотип завантажено"
-                      color="success"
-                      variant="filled"
-                    />
-                  </>
-                ) : (
-                  <>
-                    <ImageOutlinedIcon sx={{ fontSize: 44, color: 'text.disabled', mb: 1 }} />
-                    <Typography variant="body2" color="text.secondary" fontWeight={500} sx={{ mb: 1 }}>
-                      Логотип не встановлено
-                    </Typography>
-                    <Chip
-                      size="small"
-                      label="Без логотипу"
-                      color="default"
-                      variant="outlined"
-                    />
-                  </>
-                )}
-              </Paper>
-
-              {/* Upload Actions & Instructions */}
-              <Stack spacing={1.5}>
-                <Typography variant="body2" fontWeight={600}>
-                  Керування логотипом
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Завантажене зображення використовується у навігаційній панелі, на екрані входу та у
-                  згенерованих PDF-актах. Якщо логотип не завантажено — відображається лише назва компанії.
-                </Typography>
-
-                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ pt: 1 }}>
-                  <Button
-                    variant="contained"
-                    component="label"
-                    startIcon={uploadingLogo ? <CircularProgress size={18} color="inherit" /> : <CloudUploadIcon />}
-                    disabled={uploadingLogo}
-                  >
-                    {uploadingLogo
-                      ? 'Завантаження...'
-                      : currentLogoSrc
-                        ? 'Завантажити новий логотип'
-                        : 'Завантажити логотип'}
-                    <input
-                      type="file"
-                      hidden
-                      accept=".png,.jpg,.jpeg,.svg,.webp"
-                      onChange={handleLogoUpload}
-                    />
-                  </Button>
-
-                  {currentLogoSrc && (
-                    <Button
-                      variant="outlined"
-                      color="error"
-                      startIcon={<DeleteOutlineIcon />}
-                      onClick={() => setConfirmDeleteLogoOpen(true)}
-                      disabled={uploadingLogo || deletingLogo}
-                    >
-                      Видалити логотип
-                    </Button>
-                  )}
-                </Stack>
-                <Typography variant="caption" color="text.disabled">
-                  Підтримуються формати PNG, JPEG, SVG, WebP (до 10 МБ). Рекомендовано прозорий фон.
-                </Typography>
-              </Stack>
-            </Box>
-          </Box>
-
-          {/* Section 2: Currency */}
+          {/* Company & Payment Information */}
           <Box sx={{ p: panelPad, ...surfaceSx }}>
             <Stack
-              direction={{ xs: 'column', md: 'row' }}
+              direction="row"
+              alignItems="center"
               justifyContent="space-between"
-              alignItems={{ xs: 'flex-start', md: 'center' }}
-              spacing={2}
+              spacing={1}
+              sx={{ mb: { xs: 1.25, sm: 1.75 } }}
             >
-              <Box sx={{ maxWidth: 580 }}>
-                <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 0.5 }}>
-                  <AttachMoneyIcon color="primary" />
-                  <Typography variant="h6" fontWeight={700}>
-                    Основна валюта системи
-                  </Typography>
-                </Stack>
-                <Typography variant="body2" color="text.secondary">
-                  Валюта за замовчуванням для цін на складі, розрахунків у проєктах та формування друкованих актів.
-                </Typography>
-              </Box>
-
-              <Stack
-                direction={{ xs: 'column', sm: 'row' }}
-                alignItems={{ xs: 'stretch', sm: 'center' }}
-                spacing={1.5}
-                sx={{ width: { xs: '100%', md: 'auto' } }}
-              >
-                <ToggleButtonGroup
-                  value={form.currency}
-                  exclusive
-                  onChange={(_, val) => {
-                    if (val) handleFieldChange('currency', val)
-                  }}
-                  aria-label="Основна валюта системи"
+              <Stack direction="row" alignItems="center" spacing={1} sx={{ minWidth: 0 }}>
+                <ReceiptLongIcon
+                  color="primary"
+                  sx={{ flexShrink: 0, fontSize: { xs: 22, sm: 24 } }}
+                />
+                <Typography
+                  fontWeight={700}
                   sx={{
-                    bgcolor: '#FFFFFF',
-                    borderRadius: '9999px',
-                    p: '4px',
-                    border: '1px solid',
-                    borderColor: 'divider',
-                    display: 'flex',
-                    '& .MuiToggleButton-root': {
-                      flex: { xs: 1, sm: 'none' },
-                      px: { xs: 2, sm: 2.25 },
-                      py: 0.85,
+                    fontSize: { xs: '1rem', sm: '1.25rem' },
+                    lineHeight: { xs: 1.25, sm: 1.35 },
+                  }}
+                >
+                  Реквізити та інформація про оплату
+                </Typography>
+              </Stack>
+
+              {!editing && (
+                <>
+                  <Tooltip title="Редагувати">
+                    <IconButton
+                      color="primary"
+                      size="small"
+                      onClick={handleStartEdit}
+                      aria-label="Редагувати"
+                      sx={{
+                        display: { xs: 'inline-flex', sm: 'none' },
+                        flexShrink: 0,
+                        border: '1px solid',
+                        borderColor: 'primary.main',
+                        borderRadius: 1.5,
+                      }}
+                    >
+                      <EditOutlinedIcon fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    startIcon={<EditOutlinedIcon />}
+                    onClick={handleStartEdit}
+                    sx={{
+                      display: { xs: 'none', sm: 'inline-flex' },
+                      flexShrink: 0,
                       textTransform: 'none',
                       fontWeight: 600,
-                      fontSize: '0.875rem',
-                      borderRadius: '9999px !important',
-                      border: 'none',
-                      color: 'text.secondary',
-                      transition: 'all 0.15s ease-in-out',
-                      '&:hover': {
-                        bgcolor: 'action.hover',
-                        color: 'text.primary',
-                      },
-                      '&.Mui-selected': {
-                        bgcolor: 'primary.main',
-                        color: 'primary.contrastText',
-                        fontWeight: 700,
-                        boxShadow: '0 1px 3px rgba(0,0,0,0.12)',
-                        '&:hover': {
-                          bgcolor: 'primary.dark',
-                        },
-                      },
-                    },
-                  }}
-                >
-                  {CURRENCY_OPTIONS.map((item) => (
-                    <Tooltip key={item.code} title={item.title} arrow placement="top">
-                      <ToggleButton value={item.code}>
-                        <Stack direction="row" alignItems="center" spacing={0.75} justifyContent="center">
-                          <Typography component="span" fontWeight={800} fontSize="0.95rem">
-                            {item.symbol}
-                          </Typography>
-                          <Typography component="span" fontWeight="inherit" fontSize="0.875rem">
-                            {item.code}
-                          </Typography>
-                        </Stack>
-                      </ToggleButton>
-                    </Tooltip>
-                  ))}
-                </ToggleButtonGroup>
+                    }}
+                  >
+                    Редагувати
+                  </Button>
+                </>
+              )}
+            </Stack>
+            <Divider sx={{ mb: { xs: 1.75, sm: 2.5 } }} />
 
-                <Paper
-                  variant="outlined"
+            {editing ? (
+              <Stack spacing={1.5}>
+                <Box
                   sx={{
-                    px: 1.75,
-                    py: 0.85,
-                    bgcolor: '#FFFFFF',
-                    borderRadius: '9999px',
-                    borderColor: 'divider',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: { xs: 'space-between', sm: 'center' },
-                    gap: 1,
+                    display: 'grid',
+                    gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
+                    columnGap: 2,
+                    rowGap: 0,
+                    alignItems: 'start',
                   }}
                 >
-                  <Typography variant="caption" color="text.secondary">
-                    Зразок:
-                  </Typography>
-                  <Typography variant="body2" fontWeight={700}>
-                    {formatMoney(15800, form.currency)}
-                  </Typography>
-                </Paper>
+                  <TextField
+                    label="Назва компанії / бренду"
+                    value={form.companyName}
+                    onChange={(e) => handleFieldChange('companyName', e.target.value)}
+                    required
+                    size="small"
+                    sx={fieldHelperSx}
+                    {...fieldErrorProps('companyName')}
+                  />
+                  <TextField
+                    label="Продавець / Виконавець"
+                    value={form.sellerName}
+                    onChange={(e) => handleFieldChange('sellerName', e.target.value)}
+                    required
+                    size="small"
+                    sx={fieldHelperSx}
+                    {...fieldErrorProps('sellerName')}
+                  />
+                  <TextField
+                    label="Назва банку"
+                    value={form.bankName}
+                    onChange={(e) => handleFieldChange('bankName', e.target.value)}
+                    required
+                    size="small"
+                    sx={fieldHelperSx}
+                    {...fieldErrorProps('bankName')}
+                  />
+                  <TextField
+                    label="IBAN (розрахунковий рахунок)"
+                    value={form.iban}
+                    onChange={(e) => handleFieldChange('iban', e.target.value)}
+                    required
+                    size="small"
+                    sx={fieldHelperSx}
+                    {...fieldErrorProps('iban')}
+                  />
+                  <TextField
+                    label="Код ЄДРПОУ / ІПН"
+                    value={form.edrpou}
+                    onChange={(e) => handleFieldChange('edrpou', digitsOnly(e.target.value))}
+                    required
+                    size="small"
+                    inputMode="numeric"
+                    inputProps={{ inputMode: 'numeric', pattern: '[0-9]*' }}
+                    sx={fieldHelperSx}
+                    {...fieldErrorProps('edrpou')}
+                  />
+                  <TextField
+                    label="МФО банку"
+                    value={form.mfo}
+                    onChange={(e) => handleFieldChange('mfo', digitsOnly(e.target.value))}
+                    required
+                    size="small"
+                    inputMode="numeric"
+                    inputProps={{ inputMode: 'numeric', pattern: '[0-9]*' }}
+                    sx={fieldHelperSx}
+                    {...fieldErrorProps('mfo')}
+                  />
+                  <TextField
+                    label="Контактний телефон"
+                    value={form.phone}
+                    onChange={(e) =>
+                      handleFieldChange('phone', formatContactPhoneInput(e.target.value))
+                    }
+                    required
+                    size="small"
+                    type="tel"
+                    inputMode="tel"
+                    sx={fieldHelperSx}
+                    inputProps={{ inputMode: 'tel' }}
+                    {...fieldErrorProps('phone')}
+                  />
+                  <TextField
+                    label="Контактний e-mail"
+                    value={form.email}
+                    type="email"
+                    onChange={(e) => handleFieldChange('email', e.target.value)}
+                    required
+                    size="small"
+                    sx={fieldHelperSx}
+                    {...fieldErrorProps('email')}
+                  />
+                  <TextField
+                    label="Юридична та фактична адреса"
+                    value={form.address}
+                    onChange={(e) => handleFieldChange('address', e.target.value)}
+                    required
+                    size="small"
+                    multiline
+                    rows={2}
+                    sx={{ ...fieldHelperSx, gridColumn: '1 / -1' }}
+                    {...fieldErrorProps('address')}
+                  />
+                </Box>
+
+                <Stack direction="row" spacing={1} justifyContent="flex-end" alignItems="center">
+                  <Button type="button" variant="text" color="primary" onClick={handleCancelEdit} disabled={saving}>
+                    Скасувати
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="contained"
+                    color="primary"
+                    disabled={saving || !canSave}
+                  >
+                    {saving ? 'Збереження…' : 'Зберегти'}
+                  </Button>
+                </Stack>
               </Stack>
-            </Stack>
+            ) : (
+              <DetailFieldGrid columns={{ xs: 1, sm: 2 }}>
+                <DetailField label="Назва компанії / бренду" value={form.companyName} />
+                <DetailField label="Продавець / Виконавець" value={form.sellerName} />
+                <DetailField label="Назва банку" value={form.bankName} />
+                <DetailField label="IBAN (розрахунковий рахунок)" value={form.iban} />
+                <DetailField label="Код ЄДРПОУ / ІПН" value={form.edrpou} />
+                <DetailField label="МФО банку" value={form.mfo} />
+                <DetailField label="Контактний телефон" value={form.phone} />
+                <DetailField label="Контактний e-mail" value={form.email} />
+                <DetailField fullWidth label="Юридична та фактична адреса" value={form.address} />
+              </DetailFieldGrid>
+            )}
           </Box>
 
-          {/* Section 3: Company & Payment Information Form */}
-          <Box sx={{ p: panelPad, ...surfaceSx }}>
-            <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 2 }}>
-              <ReceiptLongIcon color="primary" />
-              <Typography variant="h6" fontWeight={700}>
-                Реквізити та інформація про оплату
-              </Typography>
-            </Stack>
-            <Divider sx={{ mb: 2.5 }} />
-
-            <Stack spacing={2.5}>
-              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
-                <TextField
-                  label="Назва компанії / бренду"
-                  value={form.companyName}
-                  onChange={(e) => handleFieldChange('companyName', e.target.value)}
-                  required
-                  size="small"
-                  helperText="Відображається у заголовку документів (напр. SELLA SOLAR)"
-                />
-                <TextField
-                  label="Продавець / Виконавець"
-                  value={form.sellerName}
-                  onChange={(e) => handleFieldChange('sellerName', e.target.value)}
-                  required
-                  size="small"
-                  helperText="Наприклад: ФОП Карлічук Я.В."
-                />
-              </Box>
-
-              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
-                <TextField
-                  label="Назва банку"
-                  value={form.bankName}
-                  onChange={(e) => handleFieldChange('bankName', e.target.value)}
-                  required
-                  size="small"
-                  helperText="Наприклад: АТ «УНІВЕРСАЛ БАНК»"
-                />
-                <TextField
-                  label="IBAN (розрахунковий рахунок)"
-                  value={form.iban}
-                  onChange={(e) => handleFieldChange('iban', e.target.value)}
-                  required
-                  size="small"
-                  helperText="Наприклад: UA233220010000026000350064724"
-                />
-              </Box>
-
-              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
-                <TextField
-                  label="Код ЄДРПОУ / ІПН"
-                  value={form.edrpou}
-                  onChange={(e) => handleFieldChange('edrpou', e.target.value)}
-                  required
-                  size="small"
-                  helperText="Наприклад: 3695303673"
-                />
-                <TextField
-                  label="МФО банку"
-                  value={form.mfo}
-                  onChange={(e) => handleFieldChange('mfo', e.target.value)}
-                  required
-                  size="small"
-                  helperText="Наприклад: 322001"
-                />
-              </Box>
-
-              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
-                <TextField
-                  label="Контактний телефон"
-                  value={form.phone}
-                  onChange={(e) => handleFieldChange('phone', e.target.value)}
-                  required
-                  size="small"
-                  helperText="Наприклад: 068 66 96 774"
-                />
-                <TextField
-                  label="Контактний e-mail"
-                  value={form.email}
-                  type="email"
-                  onChange={(e) => handleFieldChange('email', e.target.value)}
-                  required
-                  size="small"
-                  helperText="Наприклад: sella.solarix@gmail.com"
-                />
-              </Box>
-
-              <TextField
-                label="Юридична та фактична адреса"
-                value={form.address}
-                onChange={(e) => handleFieldChange('address', e.target.value)}
-                required
-                size="small"
-                multiline
-                rows={2}
-                helperText="Наприклад: селище Товсте, вул.С.Наливайка 67"
-              />
-            </Stack>
-          </Box>
-
-          {/* Section 4: Authentic Full Document Sheet Preview */}
+          {/* Document Sheet Preview */}
           <Box sx={{ p: panelPad, ...surfaceSx }}>
             <Stack
               direction={{ xs: 'column', sm: 'row' }}
               justifyContent="space-between"
               alignItems={{ sm: 'center' }}
               spacing={1.5}
-              sx={{ mb: 2 }}
             >
               <Box>
                 <Typography variant="h6" fontWeight={700}>
@@ -585,316 +475,15 @@ export default function SettingsPage() {
                 startIcon={pdfGenerating ? <CircularProgress size={16} color="inherit" /> : <PictureAsPdfIcon />}
                 onClick={handleOpenPdfPreview}
                 disabled={pdfGenerating}
+                sx={{ textTransform: 'none', fontWeight: 600 }}
               >
                 {pdfGenerating ? 'Генерація...' : 'Відкрити у форматі PDF'}
               </Button>
             </Stack>
-            <Divider sx={{ mb: 3 }} />
-
-            {/* Exact A4 Document Sheet Paper */}
-            <Box sx={{ overflowX: 'auto', pb: 1 }}>
-              <Paper
-                elevation={2}
-                sx={{
-                  width: '100%',
-                  minWidth: { xs: 580, sm: 680 },
-                  maxWidth: 780,
-                  mx: 'auto',
-                  bgcolor: '#FFFFFF',
-                  border: '1px solid #D5D5D5',
-                  p: { xs: 2.5, sm: 4.5 },
-                  fontFamily: '"Lato", "Roboto", "Helvetica", "Arial", sans-serif',
-                  color: '#000000',
-                }}
-              >
-                {/* Document Header */}
-                <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
-                  <Box sx={{ flex: 1, textAlign: 'center', pl: currentLogoSrc ? 6 : 0 }}>
-                    <Typography
-                      sx={{
-                        fontSize: '1.75rem',
-                        fontWeight: 800,
-                        color: BRAND_ORANGE,
-                        letterSpacing: '0.04em',
-                        lineHeight: 1.1,
-                        fontFamily: 'inherit',
-                      }}
-                    >
-                      {form.companyName || 'SELLA SOLAR'}
-                    </Typography>
-                    <Typography
-                      sx={{
-                        fontSize: '0.75rem',
-                        fontWeight: 700,
-                        mt: 0.75,
-                        lineHeight: 1.35,
-                        fontFamily: 'inherit',
-                        whiteSpace: 'pre-line',
-                      }}
-                    >
-                      {'АКТ ПРИЙМАННЯ-ПЕРЕДАЧІ ОБЛАДНАННЯ\nТА ВИКОНАНИХ РОБІТ №2'}
-                    </Typography>
-                  </Box>
-                  {currentLogoSrc && (
-                    <Box sx={{ width: 60, flexShrink: 0, textAlign: 'right' }}>
-                      <Box
-                        component="img"
-                        src={currentLogoSrc}
-                        alt="Logo"
-                        sx={{ maxHeight: 48, maxWidth: 60, objectFit: 'contain' }}
-                      />
-                    </Box>
-                  )}
-                </Box>
-
-                {/* Orange brand bar */}
-                <Box sx={{ height: '1.5px', bgcolor: BRAND_ORANGE, mt: 1, mb: 1.5 }} />
-
-                {/* 1. СТОРОНИ ТА ОБ'ЄКТ */}
-                <Box
-                  sx={{
-                    bgcolor: '#EEEEEE',
-                    border: '0.6px solid #BDBDBD',
-                    px: 1,
-                    py: 0.4,
-                    mb: 1.25,
-                  }}
-                >
-                  <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: '#000000', fontFamily: 'inherit' }}>
-                    1. СТОРОНИ ТА ОБ'ЄКТ
-                  </Typography>
-                </Box>
-
-                <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 3, mb: 2, px: 0.5 }}>
-                  {/* Left: ПРОДАВЕЦЬ/ВИКОНАВЕЦЬ */}
-                  <Box>
-                    <Typography
-                      sx={{
-                        fontSize: '0.75rem',
-                        fontWeight: 700,
-                        color: BRAND_ORANGE,
-                        mb: 0.5,
-                        fontFamily: 'inherit',
-                      }}
-                    >
-                      ПРОДАВЕЦЬ/ВИКОНАВЕЦЬ
-                    </Typography>
-                    <Typography sx={{ fontSize: '0.72rem', lineHeight: 1.45, color: '#000000', fontFamily: 'inherit' }}>
-                      {form.sellerName || DEFAULT_SETTINGS.sellerName}<br />
-                      {form.bankName || DEFAULT_SETTINGS.bankName}<br />
-                      IBAN: {form.iban || DEFAULT_SETTINGS.iban}<br />
-                      ЄДРПОУ: {form.edrpou || DEFAULT_SETTINGS.edrpou}<br />
-                      МФО: {form.mfo || DEFAULT_SETTINGS.mfo}<br />
-                      тел. {form.phone || DEFAULT_SETTINGS.phone}<br />
-                      {form.address || DEFAULT_SETTINGS.address}<br />
-                      e.mail: {form.email || DEFAULT_SETTINGS.email}
-                    </Typography>
-                  </Box>
-
-                  {/* Right: КЛІЄНТ/ЗАМОВНИК */}
-                  <Box>
-                    <Typography
-                      sx={{
-                        fontSize: '0.75rem',
-                        fontWeight: 700,
-                        color: BRAND_ORANGE,
-                        mb: 0.5,
-                        fontFamily: 'inherit',
-                      }}
-                    >
-                      КЛІЄНТ/ЗАМОВНИК
-                    </Typography>
-                    <Typography sx={{ fontSize: '0.72rem', lineHeight: 1.45, color: '#000000', fontFamily: 'inherit' }}>
-                      ТОВ «Сонячний Офіс»<br />
-                      м. Київ, вул. Нижній Вал, 5<br />
-                      тел.044 11 12 233
-                    </Typography>
-                  </Box>
-                </Box>
-
-                {/* 2. ПЕРЕДАНЕ ОБЛАДНАННЯ ТА МАТЕРІАЛИ. ВИКОНАНІ РОБОТИ */}
-                <Box
-                  sx={{
-                    bgcolor: '#EEEEEE',
-                    border: '0.6px solid #BDBDBD',
-                    px: 1,
-                    py: 0.4,
-                    mb: 1.25,
-                  }}
-                >
-                  <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: '#000000', fontFamily: 'inherit' }}>
-                    2. ПЕРЕДАНЕ ОБЛАДНАННЯ ТА МАТЕРІАЛИ. ВИКОНАНІ РОБОТИ
-                  </Typography>
-                </Box>
-
-                {/* Table with sharp borders */}
-                <Box sx={{ mb: 2 }}>
-                  <table
-                    style={{
-                      width: '100%',
-                      borderCollapse: 'collapse',
-                      fontSize: '0.72rem',
-                      border: '0.6px solid #000000',
-                    }}
-                  >
-                    <thead>
-                      <tr style={{ backgroundColor: '#EEEEEE' }}>
-                        <th style={{ border: '0.6px solid #000000', padding: '4px 3px', width: '30px', textAlign: 'center' }}>
-                          №
-                        </th>
-                        <th style={{ border: '0.6px solid #000000', padding: '4px 6px', textAlign: 'left' }}>
-                          Найменування
-                        </th>
-                        <th style={{ border: '0.6px solid #000000', padding: '4px 4px', width: '80px', textAlign: 'center' }}>
-                          Ціна | {activeCurrencySymbol}
-                        </th>
-                        <th style={{ border: '0.6px solid #000000', padding: '4px 4px', width: '55px', textAlign: 'center' }}>
-                          К-сть.
-                        </th>
-                        <th style={{ border: '0.6px solid #000000', padding: '4px 4px', width: '90px', textAlign: 'center' }}>
-                          Сума | {activeCurrencySymbol}
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td style={{ border: '0.6px solid #000000', padding: '4px 3px', textAlign: 'center' }}>1</td>
-                        <td style={{ border: '0.6px solid #000000', padding: '4px 6px' }}>Сонячна панель 400Вт</td>
-                        <td style={{ border: '0.6px solid #000000', padding: '4px 4px', textAlign: 'center' }}>
-                          {formatPricePreview(5500)}
-                        </td>
-                        <td style={{ border: '0.6px solid #000000', padding: '4px 4px', textAlign: 'center' }}>36</td>
-                        <td style={{ border: '0.6px solid #000000', padding: '4px 4px', textAlign: 'center' }}>
-                          {formatPricePreview(198000)}
-                        </td>
-                      </tr>
-                      <tr>
-                        <td style={{ border: '0.6px solid #000000', padding: '4px 3px', textAlign: 'center' }}>2</td>
-                        <td style={{ border: '0.6px solid #000000', padding: '4px 6px' }}>Інвертор 5кВт</td>
-                        <td style={{ border: '0.6px solid #000000', padding: '4px 4px', textAlign: 'center' }}>
-                          {formatPricePreview(20000)}
-                        </td>
-                        <td style={{ border: '0.6px solid #000000', padding: '4px 4px', textAlign: 'center' }}>2</td>
-                        <td style={{ border: '0.6px solid #000000', padding: '4px 4px', textAlign: 'center' }}>
-                          {formatPricePreview(40000)}
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </Box>
-
-                {/* 3. СЕРІЙНІ НОМЕРИ ТА ГАРАНТІЯ */}
-                <Box
-                  sx={{
-                    bgcolor: '#EEEEEE',
-                    border: '0.6px solid #BDBDBD',
-                    px: 1,
-                    py: 0.4,
-                    mb: 1.25,
-                  }}
-                >
-                  <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: '#000000', fontFamily: 'inherit' }}>
-                    3. СЕРІЙНІ НОМЕРИ ТА ГАРАНТІЯ
-                  </Typography>
-                </Box>
-
-                <Box sx={{ px: 0.5, mb: 1.5 }}>
-                  <Typography sx={{ fontSize: '0.7rem', color: '#000000', lineHeight: 1.5, fontFamily: 'inherit' }}>
-                    Гарантія від виробника на обладнання Deye - 10 років.<br />
-                    Серійний номер інвертора: ________________<br />
-                    Серійний номер акумулятора: ________________<br />
-                    Гарантія на монтаж 1 рік. (21.11.2026 - 21.11.2027) Введення в експлуатацію СЕС: 21 Листопада 2026
-                  </Typography>
-                </Box>
-
-                {/* 4. ВАРТІСТЬ ТА РОЗРАХУНКИ */}
-                <Box
-                  sx={{
-                    bgcolor: '#EEEEEE',
-                    border: '0.6px solid #BDBDBD',
-                    px: 1,
-                    py: 0.4,
-                    mb: 1.25,
-                  }}
-                >
-                  <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: '#000000', fontFamily: 'inherit' }}>
-                    4. ВАРТІСТЬ ТА РОЗРАХУНКИ
-                  </Typography>
-                </Box>
-
-                <Box sx={{ mb: 1.5 }}>
-                  <table
-                    style={{
-                      width: '100%',
-                      borderCollapse: 'collapse',
-                      fontSize: '0.72rem',
-                      border: '0.6px solid #000000',
-                    }}
-                  >
-                    <tbody>
-                      <tr>
-                        <td style={{ border: '0.6px solid #000000', padding: '5px 6px', width: '70%' }}>
-                          Загальна вартість обладнання та робіт
-                        </td>
-                        <td style={{ border: '0.6px solid #000000', padding: '5px 6px', textAlign: 'right', fontWeight: 700 }}>
-                          {formatPricePreview(238000)}
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </Box>
-
-                {/* 5. ПІДТВЕРДЖЕННЯ ПРИЙМАННЯ */}
-                <Box
-                  sx={{
-                    bgcolor: '#EEEEEE',
-                    border: '0.6px solid #BDBDBD',
-                    px: 1,
-                    py: 0.4,
-                    mb: 1.25,
-                  }}
-                >
-                  <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: '#000000', fontFamily: 'inherit' }}>
-                    5. ПІДТВЕРДЖЕННЯ ПРИЙМАННЯ
-                  </Typography>
-                </Box>
-
-                <Box sx={{ px: 0.5, mb: 2 }}>
-                  <Typography sx={{ fontSize: '0.7rem', color: '#000000', lineHeight: 1.35, fontFamily: 'inherit' }}>
-                    Замовник підтверджує, що роботи виконані в повному обсязі, а обладнання передане відповідно до погодженої специфікації. Зауважень щодо якості виконаних робіт, комплектності та стану обладнання Замовник не має.
-                  </Typography>
-                </Box>
-
-                {/* Signatures */}
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', px: 0.5, pt: 1 }}>
-                  <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: '#000000', fontFamily: 'inherit' }}>
-                    ПРОДАВЕЦЬ/ВИКОНАВЕЦЬ: ________________
-                  </Typography>
-                  <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: '#000000', fontFamily: 'inherit' }}>
-                    ЗАМОВНИК: ________________
-                  </Typography>
-                </Box>
-              </Paper>
-            </Box>
-          </Box>
-
-          {/* Action Bar */}
-          <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
-            <Button
-              type="submit"
-              variant="contained"
-              size="large"
-              startIcon={saving ? <CircularProgress size={20} color="inherit" /> : <SaveOutlinedIcon />}
-              disabled={saving}
-              sx={{ px: 4, py: 1.25, fontWeight: 700 }}
-            >
-              {saving ? 'Збереження...' : 'Зберегти налаштування'}
-            </Button>
           </Box>
         </Stack>
       </form>
 
-      {/* Real PDF Preview Modal Dialog (matches Image 2 identically) */}
       <Dialog
         open={pdfPreviewOpen}
         onClose={handleClosePdfPreview}
@@ -954,26 +543,11 @@ export default function SettingsPage() {
         </DialogActions>
       </Dialog>
 
-      {/* Confirm Delete Logo Dialog */}
-      <ConfirmDialog
-        open={confirmDeleteLogoOpen}
-        title="Видалити логотип?"
-        message="Ви впевнені, що хочете видалити логотип? Портал, екран входу та згенеровані акти відображатимуться без логотипу."
-        confirmLabel="Видалити"
-        confirmingLabel="Видалення…"
-        cancelLabel="Скасувати"
-        confirmColor="error"
-        confirming={deletingLogo}
-        onCancel={() => !deletingLogo && setConfirmDeleteLogoOpen(false)}
-        onConfirm={handleConfirmDeleteLogo}
-      />
-
-      {/* Snackbar feedback */}
       <Snackbar
         open={snackbar.open}
         autoHideDuration={4000}
         onClose={() => setSnackbar((prev) => ({ ...prev, open: false }))}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
       >
         <Alert
           onClose={() => setSnackbar((prev) => ({ ...prev, open: false }))}

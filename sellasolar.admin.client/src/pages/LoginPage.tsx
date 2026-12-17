@@ -4,7 +4,6 @@ import {
   Alert,
   Box,
   Button,
-  Card,
   CardContent,
   IconButton,
   InputAdornment,
@@ -20,6 +19,9 @@ import { resolvePostLoginPath } from '../auth/routeAccess'
 import { brandColors } from '../theme'
 import { ensureCsrfToken } from '../api/client'
 import { digitsOnly, formatPhoneInput } from '../utils/labels'
+import Magnetic from '../motion/Magnetic'
+import MorphIcon from '../motion/MorphIcon'
+import SpotlightSurface from '../motion/SpotlightSurface'
 
 export default function LoginPage() {
   const { user, login } = useAuth()
@@ -69,12 +71,16 @@ export default function LoginPage() {
         backgroundColor: brandColors.morningBg,
       }}
     >
-      <Card
-        elevation={1}
+      <SpotlightSurface
+        radius={280}
+        intensity={0.18}
         sx={{
           width: '100%',
           maxWidth: 420,
           borderRadius: 2,
+          border: `1px solid ${brandColors.border}`,
+          bgcolor: brandColors.cream,
+          boxShadow: `0 6px 20px -10px ${brandColors.softShadow}`,
         }}
       >
         <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
@@ -132,19 +138,30 @@ export default function LoginPage() {
                       onClick={() => setShowPassword((v) => !v)}
                       edge="end"
                     >
-                      {showPassword ? <VisibilityOffIcon /> : <VisibilityIcon />}
+                      <MorphIcon stateKey={showPassword ? 'hide' : 'show'} size={24}>
+                        {showPassword ? <VisibilityOffIcon /> : <VisibilityIcon />}
+                      </MorphIcon>
                     </IconButton>
                   </InputAdornment>
                 ),
               }}
             />
 
-            <Button type="submit" variant="contained" color="primary" size="large" disabled={loading}>
-              {loading ? 'Вхід…' : 'Увійти'}
-            </Button>
+            <Magnetic strength={6} style={{ width: '100%' }}>
+              <Button
+                type="submit"
+                variant="contained"
+                color="primary"
+                size="large"
+                disabled={loading}
+                fullWidth
+              >
+                {loading ? 'Вхід…' : 'Увійти'}
+              </Button>
+            </Magnetic>
           </Stack>
         </CardContent>
-      </Card>
+      </SpotlightSurface>
     </Box>
   )
 }

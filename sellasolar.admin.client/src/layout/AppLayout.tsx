@@ -31,6 +31,8 @@ import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined'
 import { useAuth } from '../auth/AuthContext'
 import { useSettings } from '../settings/SettingsContext'
 import ChangePasswordDialog from '../components/ChangePasswordDialog'
+import MorphIcon from '../motion/MorphIcon'
+import PageTransition from '../motion/PageTransition'
 import { formatPhone } from '../utils/labels'
 import { bottomNavClearance } from './bottomNav'
 import MobileBottomNav from './MobileBottomNav'
@@ -366,7 +368,9 @@ export default function AppLayout() {
                       borderRadius: 2,
                     }}
                   >
-                    {desktopCollapsed ? <ChevronRightIcon /> : <ChevronLeftIcon />}
+                    <MorphIcon stateKey={desktopCollapsed ? 'expand' : 'collapse'} size={24}>
+                      {desktopCollapsed ? <ChevronRightIcon /> : <ChevronLeftIcon />}
+                    </MorphIcon>
                   </IconButton>
                 </Tooltip>
               </Box>
@@ -397,7 +401,9 @@ export default function AppLayout() {
           }),
         }}
       >
-        <Outlet />
+        <PageTransition navOrder={navItems.map((item) => item.to)}>
+          <Outlet />
+        </PageTransition>
       </Box>
 
       {isMobile && <MobileBottomNav navItems={navItems} activeIndex={activeIndex} />}

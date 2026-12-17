@@ -15,6 +15,7 @@ import { formatDate } from '../utils/labels'
 import { ProjectStatusChip } from '../components/StatusChips'
 import { surfaceSx, panelPad } from '../components/DetailPanel'
 import { JobListSkeleton } from '../components/PageSkeletons'
+import { AnimatePresence, AnimatedList, AnimatedListItem } from '../motion/AnimatedList'
 
 export default function MyJobsPage() {
   const [rows, setRows] = useState<ProjectListItem[]>([])
@@ -61,26 +62,31 @@ export default function MyJobsPage() {
             overflow: 'hidden',
           }}
         >
-          <List disablePadding>
-            {rows.map((row) => (
-              <ListItemButton
-                key={row.id}
-                component={RouterLink}
-                to={`/projects/${row.id}`}
-                divider
-              >
-                <ListItemText
-                  primary={
-                    <Typography fontWeight={600} component="span">
-                      {row.name}
-                    </Typography>
-                  }
-                  secondary={`${row.address} · ${row.customerName} · з ${formatDate(row.startDate)}`}
-                />
-                <ProjectStatusChip status={row.status} />
-              </ListItemButton>
-            ))}
-          </List>
+          <AnimatedList>
+            <List disablePadding>
+              <AnimatePresence initial={false} mode="popLayout">
+                {rows.map((row) => (
+                  <AnimatedListItem key={row.id} id={row.id}>
+                    <ListItemButton
+                      component={RouterLink}
+                      to={`/projects/${row.id}`}
+                      divider
+                    >
+                      <ListItemText
+                        primary={
+                          <Typography fontWeight={600} component="span">
+                            {row.name}
+                          </Typography>
+                        }
+                        secondary={`${row.address} · ${row.customerName} · з ${formatDate(row.startDate)}`}
+                      />
+                      <ProjectStatusChip status={row.status} />
+                    </ListItemButton>
+                  </AnimatedListItem>
+                ))}
+              </AnimatePresence>
+            </List>
+          </AnimatedList>
         </Box>
       )}
     </Stack>
