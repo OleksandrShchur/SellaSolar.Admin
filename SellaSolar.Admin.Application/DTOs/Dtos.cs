@@ -56,7 +56,9 @@ public record ProjectItemDto(
     /// <summary>Sum of quantity × unitCost over allocations. Null when no allocations.</summary>
     decimal? CostFromStock,
     /// <summary>Sum of quantity × unitSellPrice when all allocated lots have sell price. Null otherwise.</summary>
-    decimal? SellFromStock);
+    decimal? SellFromStock,
+    /// <summary>Warehouse item currency (USD/UAH/EUR). Null for legacy / non-catalog.</summary>
+    string? Currency);
 
 public record ProjectWorkerDto(
     int Id,
@@ -82,6 +84,13 @@ public record ProjectExpenseDto(
     DateTime CreatedAt,
     DateTime UpdatedAt);
 
+public record ProjectExchangeRateDto(
+    string FromCurrency,
+    decimal Rate,
+    DateTime RateDate,
+    DateTime FetchedAt,
+    string Source);
+
 public record ProjectDetailDto(
     int Id,
     string Name,
@@ -95,6 +104,9 @@ public record ProjectDetailDto(
     DateTime? EndDate,
     DateTime CreatedAt,
     DateTime UpdatedAt,
+    /// <summary>Report equivalent currency. Null until set (required to generate akt).</summary>
+    string? Currency,
+    IReadOnlyList<ProjectExchangeRateDto> ExchangeRates,
     IReadOnlyList<CustomDataDto> CustomData,
     IReadOnlyList<ProjectItemDto> Items,
     IReadOnlyList<ProjectWorkerDto> Workers,
@@ -125,6 +137,10 @@ public record UpdateProjectRequest(
     DateTime? EndDate,
     IReadOnlyList<CustomDataDto>? CustomData);
 
+public record UpdateProjectCurrencyRequest(string? Currency);
+
+public record RefreshProjectExchangeRatesRequest(bool ForceRefresh = false);
+
 public record UpdateProjectStatusRequest(string Status);
 
 public record AssignProjectItemRequest(
@@ -132,7 +148,9 @@ public record AssignProjectItemRequest(
     decimal QuantityNeeded,
     string? RequestedName,
     string? RequestedCategory,
-    string? RequestedUnit);
+    string? RequestedUnit,
+    /// <summary>Required when creating a new catalog item via «Новий матеріал».</summary>
+    string? Currency);
 
 public record UpdateProjectItemRequest(decimal QuantityNeeded);
 
@@ -165,6 +183,8 @@ public record WarehouseItemListDto(
     string? Supplier,
     string? Notes,
     decimal? LowStockThreshold,
+    /// <summary>USD, UAH, or EUR. Null for legacy items until set.</summary>
+    string? Currency,
     bool IsLowStock,
     int UsedInProjectsCount,
     decimal QuantityToOrder);
@@ -199,6 +219,8 @@ public record WarehouseItemDetailDto(
     string? Supplier,
     string? Notes,
     decimal? LowStockThreshold,
+    /// <summary>USD, UAH, or EUR. Null for legacy items until set.</summary>
+    string? Currency,
     bool IsLowStock,
     IReadOnlyList<WarehouseStockLotDto> Lots,
     IReadOnlyList<WarehouseItemProjectUsageDto> Projects);
@@ -216,6 +238,8 @@ public record CreateWarehouseItemRequest(
     string Category,
     string Unit,
     decimal QuantityInStock,
+    /// <summary>Required. Inventory price currency: USD, UAH, or EUR.</summary>
+    string Currency,
     /// <summary>Optional initial lot unit cost when QuantityInStock &gt; 0. Also stored as last purchase price.</summary>
     decimal? Price,
     /// <summary>Required when QuantityInStock &gt; 0. Initial lot customer sell price.</summary>
@@ -228,9 +252,13 @@ public record UpdateWarehouseItemRequest(
     string Name,
     string Category,
     string Unit,
+    /// <summary>Required. Inventory price currency: USD, UAH, or EUR. Changing does not convert prices.</summary>
+    string Currency,
     string? Supplier,
     string? Notes,
     decimal? LowStockThreshold);
+
+public record PromotePurchaseRequestToCatalogRequest(string Currency);
 
 public record ReceiveWarehouseStockRequest(
     decimal Quantity,

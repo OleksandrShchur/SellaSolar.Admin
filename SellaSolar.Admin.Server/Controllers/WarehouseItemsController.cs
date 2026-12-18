@@ -40,11 +40,15 @@ public class WarehouseItemsController : ControllerBase
     [HttpPost("purchase-requests/{projectItemId:int}/add-to-catalog")]
     public async Task<ActionResult<WarehouseItemDetailDto>> AddPurchaseRequestToCatalog(
         int projectItemId,
+        [FromBody] PromotePurchaseRequestToCatalogRequest request,
         CancellationToken ct)
     {
         try
         {
-            var warehouseItemId = await _materials.PromoteNonCatalogToCatalogAsync(projectItemId, ct);
+            var warehouseItemId = await _materials.PromoteNonCatalogToCatalogAsync(
+                projectItemId,
+                request.Currency,
+                ct);
             var detail = await _warehouse.GetByIdAsync(warehouseItemId, ct);
             return Ok(detail!);
         }

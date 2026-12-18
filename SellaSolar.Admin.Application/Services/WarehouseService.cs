@@ -193,6 +193,7 @@ public class WarehouseService
     public async Task<WarehouseItemDetailDto> CreateAsync(CreateWarehouseItemRequest request, CancellationToken ct = default)
     {
         ValidateCatalog(request.Name, request.Category, request.Unit);
+        var currency = RequireCurrency(request.Currency);
         if (request.QuantityInStock < 0)
             throw new ValidationException("Кількість на складі не може бути від’ємною.");
         if (request.Price is < 0)
@@ -214,7 +215,8 @@ public class WarehouseService
             Price = request.Price,
             Supplier = supplier,
             Notes = request.Notes,
-            LowStockThreshold = request.LowStockThreshold
+            LowStockThreshold = request.LowStockThreshold,
+            Currency = currency
         };
 
         _db.WarehouseItems.Add(entity);
@@ -242,6 +244,7 @@ public class WarehouseService
     public async Task<WarehouseItemDetailDto> UpdateAsync(int id, UpdateWarehouseItemRequest request, CancellationToken ct = default)
     {
         ValidateCatalog(request.Name, request.Category, request.Unit);
+        var currency = RequireCurrency(request.Currency);
 
         var entity = await _db.WarehouseItems.FirstOrDefaultAsync(w => w.Id == id, ct)
             ?? throw new NotFoundException($"Warehouse item {id} was not found.");
@@ -249,6 +252,7 @@ public class WarehouseService
         entity.Name = request.Name.Trim();
         entity.Category = request.Category.Trim();
         entity.Unit = request.Unit.Trim();
+        entity.Currency = currency;
         entity.Supplier = string.IsNullOrWhiteSpace(request.Supplier) ? null : request.Supplier.Trim();
         entity.Notes = request.Notes;
         entity.LowStockThreshold = request.LowStockThreshold;
@@ -283,6 +287,9 @@ public class WarehouseService
 
         var entity = await _db.WarehouseItems.FirstOrDefaultAsync(w => w.Id == warehouseItemId, ct)
             ?? throw new NotFoundException($"Warehouse item {warehouseItemId} was not found.");
+
+        if (string.IsNullOrWhiteSpace(entity.Currency))
+            throw new ValidationException("Спочатку вкажіть валюту позиції складу.");
 
         var supplier = string.IsNullOrWhiteSpace(request.Supplier) ? null : request.Supplier.Trim();
         var receivedAt = request.ReceivedAt?.ToUniversalTime() ?? DateTime.UtcNow;
@@ -480,6 +487,13 @@ public class WarehouseService
             throw new ValidationException("Одиниця виміру обов’язкова.");
     }
 
+    internal static string RequireCurrency(string? currency)
+    {
+        if (!Currencies.IsSupported(currency))
+            throw new ValidationException("Валюта обов’язкова. Дозволені: гривня (UAH), долар (USD), євро (EUR).");
+        return Currencies.Normalize(currency!);
+    }
+
     private static decimal Available(decimal onHand, decimal reserved) =>
         Math.Max(0, onHand - reserved);
 
@@ -501,6 +515,7 @@ public class WarehouseService
             item.Supplier,
             item.Notes,
             item.LowStockThreshold,
+            item.Currency,
             IsLowStock(item, quantityAvailable),
             usedCount,
             quantityToOrder);
@@ -571,6 +586,7 @@ public class WarehouseService
             item.Supplier,
             item.Notes,
             item.LowStockThreshold,
+            item.Currency,
             IsLowStock(item, quantityAvailable),
             item.WarehouseStockLots
                 .OrderByDescending(l => l.ReceivedAt)

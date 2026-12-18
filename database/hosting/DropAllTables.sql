@@ -9,8 +9,10 @@ IF OBJECT_ID(N'dbo.ProjectItems', N'U') IS NOT NULL DROP TABLE dbo.ProjectItems
 IF OBJECT_ID(N'dbo.ProjectWorkers', N'U') IS NOT NULL DROP TABLE dbo.ProjectWorkers
 IF OBJECT_ID(N'dbo.ProjectPhotos', N'U') IS NOT NULL DROP TABLE dbo.ProjectPhotos
 IF OBJECT_ID(N'dbo.ProjectCustomData', N'U') IS NOT NULL DROP TABLE dbo.ProjectCustomData
+IF OBJECT_ID(N'dbo.ProjectExchangeRates', N'U') IS NOT NULL DROP TABLE dbo.ProjectExchangeRates
 IF OBJECT_ID(N'dbo.Projects', N'U') IS NOT NULL DROP TABLE dbo.Projects
 IF OBJECT_ID(N'dbo.WarehouseItems', N'U') IS NOT NULL DROP TABLE dbo.WarehouseItems
+IF OBJECT_ID(N'dbo.AppSettings', N'U') IS NOT NULL DROP TABLE dbo.AppSettings
 IF OBJECT_ID(N'dbo.Workers', N'U') IS NOT NULL DROP TABLE dbo.Workers
 IF OBJECT_ID(N'dbo.AspNetUserTokens', N'U') IS NOT NULL DROP TABLE dbo.AspNetUserTokens
 IF OBJECT_ID(N'dbo.AspNetUserRoles', N'U') IS NOT NULL DROP TABLE dbo.AspNetUserRoles

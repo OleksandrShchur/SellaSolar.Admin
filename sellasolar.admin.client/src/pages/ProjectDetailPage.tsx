@@ -40,6 +40,7 @@ import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined'
 import ReplayOutlinedIcon from '@mui/icons-material/ReplayOutlined'
 import { projectsApi, warehouseApi, usersApi } from '../api'
 import type {
+  InventoryCurrency,
   ProjectDetail,
   ProjectExpense,
   ProjectItem,
@@ -60,9 +61,11 @@ import {
   formatPhone,
   formatPhoneInput,
   hasInvalidNumericChars,
+  INVENTORY_CURRENCIES,
   inventoryLabels,
   phoneInputHelperText,
   projectLabels,
+  renderInventoryCurrencySelectValue,
   toTelHref,
   workerTypeLabel,
 } from '../utils/labels'
@@ -74,6 +77,7 @@ import CustomDataEditor, {
   type CustomDataRow,
 } from '../components/CustomDataEditor'
 import { DetailField, DetailFieldGrid, DetailPanel, DetailSection, panelPad } from '../components/DetailPanel'
+import { brandColors } from '../theme'
 import { DetailPageSkeleton } from '../components/PageSkeletons'
 import PhotoLightbox from '../components/PhotoLightbox'
 import PhotoUploadDialog from '../components/PhotoUploadDialog'
@@ -204,6 +208,9 @@ export default function ProjectDetailPage() {
   const [customName, setCustomName] = useState('')
   const [customCategory, setCustomCategory] = useState('')
   const [customUnit, setCustomUnit] = useState('шт')
+  const [customCurrency, setCustomCurrency] = useState<'' | InventoryCurrency>('')
+  const [currencySaving, setCurrencySaving] = useState(false)
+  const [ratesRefreshing, setRatesRefreshing] = useState(false)
 
   const [editItemOpen, setEditItemOpen] = useState(false)
   const [editingItemId, setEditingItemId] = useState<number | null>(null)
@@ -395,9 +402,36 @@ export default function ProjectDetailPage() {
       setCustomName('')
       setCustomCategory('')
       setCustomUnit('шт')
+      setCustomCurrency('')
       setItemOpen(true)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не вдалося завантажити склад')
+    }
+  }
+
+  const saveProjectCurrency = async (currency: '' | InventoryCurrency) => {
+    setCurrencySaving(true)
+    setError(null)
+    try {
+      const updated = await projectsApi.updateCurrency(projectId, currency || null)
+      setProject(updated)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не вдалося зберегти валюту проєкту')
+    } finally {
+      setCurrencySaving(false)
+    }
+  }
+
+  const refreshProjectRates = async () => {
+    setRatesRefreshing(true)
+    setError(null)
+    try {
+      const updated = await projectsApi.refreshExchangeRates(projectId, true)
+      setProject(updated)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не вдалося оновити курси з Говерли')
+    } finally {
+      setRatesRefreshing(false)
     }
   }
 
@@ -410,12 +444,14 @@ export default function ProjectDetailPage() {
           quantityNeeded: Number(quantityNeeded),
         })
       } else {
-        if (!customName.trim() || !customCategory.trim() || !customUnit.trim()) return
+        if (!customName.trim() || !customCategory.trim() || !customUnit.trim() || !customCurrency)
+          return
         await projectsApi.addItem(projectId, {
           quantityNeeded: Number(quantityNeeded),
           requestedName: customName.trim(),
           requestedCategory: customCategory.trim(),
           requestedUnit: customUnit.trim(),
+          currency: customCurrency,
         })
       }
       setItemOpen(false)
@@ -943,6 +979,144 @@ export default function ProjectDetailPage() {
                 <DetailField label="Створено" value={formatDateTime(project.createdAt)} />
                 <DetailField label="Оновлено" value={formatDateTime(project.updatedAt)} />
               </DetailFieldGrid>
+
+              {canManageProject && (
+                <DetailSection title={inventoryLabels.projectCurrency}>
+                  <Stack spacing={2}>
+                    <Typography
+                      variant="body2"
+                      sx={{ color: brandColors.textSecondary, lineHeight: 1.45, maxWidth: 560 }}
+                    >
+                      {inventoryLabels.projectCurrencyHint}
+                    </Typography>
+                    <Stack
+                      direction={{ xs: 'column', sm: 'row' }}
+                      spacing={1.25}
+                      alignItems={{ sm: 'flex-start' }}
+                    >
+                      <FormControl
+                        size="small"
+                        sx={{ minWidth: { xs: '100%', sm: 240 } }}
+                        disabled={currencySaving}
+                      >
+                        <InputLabel id="project-report-currency-label">
+                          {inventoryLabels.projectCurrency}
+                        </InputLabel>
+                        <Select
+                          labelId="project-report-currency-label"
+                          label={inventoryLabels.projectCurrency}
+                          value={(project.currency as InventoryCurrency | null | undefined) ?? ''}
+                          displayEmpty
+                          renderValue={renderInventoryCurrencySelectValue}
+                          onChange={(e) =>
+                            void saveProjectCurrency(e.target.value as '' | InventoryCurrency)
+                          }
+                          sx={{
+                            bgcolor: brandColors.morningBg,
+                            fontWeight: 600,
+                          }}
+                        >
+                          <MenuItem value="">
+                            <em>Не обрано</em>
+                          </MenuItem>
+                          {INVENTORY_CURRENCIES.map((c) => (
+                            <MenuItem key={c.code} value={c.code}>
+                              {c.label}
+                            </MenuItem>
+                          ))}
+                        </Select>
+                      </FormControl>
+                      <Button
+                        variant="outlined"
+                        color="primary"
+                        size="medium"
+                        disabled={!project.currency || ratesRefreshing || currencySaving}
+                        onClick={() => void refreshProjectRates()}
+                        sx={{
+                          alignSelf: { sm: 'stretch' },
+                          px: 2,
+                          fontWeight: 700,
+                          bgcolor: brandColors.morningBg,
+                        }}
+                      >
+                        {ratesRefreshing
+                          ? inventoryLabels.refreshingExchangeRates
+                          : inventoryLabels.refreshExchangeRates}
+                      </Button>
+                    </Stack>
+                    <Box
+                      sx={{
+                        p: 1.75,
+                        borderRadius: 2,
+                        border: '1.5px solid',
+                        borderColor: brandColors.borderStrong,
+                        bgcolor: brandColors.morningBg,
+                      }}
+                    >
+                      <Typography
+                        variant="overline"
+                        component="div"
+                        sx={{
+                          mb: 1.25,
+                          color: brandColors.textMuted,
+                          letterSpacing: '0.06em',
+                          fontWeight: 700,
+                        }}
+                      >
+                        {inventoryLabels.exchangeRatesPrefix}
+                        <Link
+                          href="https://goverla.ua/"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          underline="always"
+                          sx={{
+                            color: 'inherit',
+                            fontWeight: 800,
+                            '&:hover': { color: 'primary.dark' },
+                          }}
+                        >
+                          {inventoryLabels.exchangeRatesGoverla}
+                        </Link>
+                        {inventoryLabels.exchangeRatesSuffix}
+                      </Typography>
+                      {(project.exchangeRates ?? []).length === 0 ? (
+                        <Typography variant="body2" sx={{ color: brandColors.textSecondary }}>
+                          {inventoryLabels.noExchangeRates}
+                        </Typography>
+                      ) : (
+                        <Stack spacing={1.25}>
+                          {(project.exchangeRates ?? []).map((rate) => (
+                            <Box key={rate.fromCurrency}>
+                              <Typography
+                                sx={{
+                                  fontWeight: 800,
+                                  fontSize: '1.05rem',
+                                  color: brandColors.slateInk,
+                                  letterSpacing: '-0.01em',
+                                  fontVariantNumeric: 'tabular-nums',
+                                }}
+                              >
+                                1 {rate.fromCurrency} ={' '}
+                                {new Intl.NumberFormat('uk-UA', {
+                                  minimumFractionDigits: 2,
+                                  maximumFractionDigits: 4,
+                                }).format(rate.rate)}{' '}
+                                {project.currency}
+                              </Typography>
+                              <Typography
+                                variant="body2"
+                                sx={{ mt: 0.25, color: brandColors.textMuted, fontWeight: 500 }}
+                              >
+                                станом на {formatDate(rate.rateDate)}
+                              </Typography>
+                            </Box>
+                          ))}
+                        </Stack>
+                      )}
+                    </Box>
+                  </Stack>
+                </DetailSection>
+              )}
 
               <DetailSection title="Додаткові дані">
                 {project.customData.length === 0 ? (
@@ -1658,6 +1832,25 @@ export default function ProjectDetailPage() {
                   value={customUnit}
                   onChange={(e) => setCustomUnit(e.target.value)}
                 />
+                <FormControl fullWidth required>
+                  <InputLabel id="project-custom-currency-label">{inventoryLabels.currency}</InputLabel>
+                  <Select
+                    labelId="project-custom-currency-label"
+                    label={inventoryLabels.currency}
+                    value={customCurrency}
+                    displayEmpty
+                    renderValue={renderInventoryCurrencySelectValue}
+                    onChange={(e) =>
+                      setCustomCurrency(e.target.value as '' | InventoryCurrency)
+                    }
+                  >
+                    {INVENTORY_CURRENCIES.map((c) => (
+                      <MenuItem key={c.code} value={c.code}>
+                        {c.label}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
               </>
             )}
 
@@ -1686,7 +1879,10 @@ export default function ProjectDetailPage() {
             disabled={
               itemMode === 'catalog'
                 ? !selectedItemId
-                : !customName.trim() || !customCategory.trim() || !customUnit.trim()
+                : !customName.trim() ||
+                  !customCategory.trim() ||
+                  !customUnit.trim() ||
+                  !customCurrency
             }
           >
             Додати

@@ -35,6 +35,10 @@ public partial class WarehouseItem
     [Column(TypeName = "decimal(18, 2)")]
     public decimal? LowStockThreshold { get; set; }
 
+    /// <summary>Inventory price currency: USD, UAH, or EUR. Null only for legacy rows.</summary>
+    [StringLength(10)]
+    public string? Currency { get; set; }
+
     [InverseProperty("WarehouseItem")]
     public virtual ICollection<ProjectItem> ProjectItems { get; set; } = new List<ProjectItem>();
 

@@ -10,7 +10,12 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControl,
   IconButton,
+  InputLabel,
+  MenuItem,
+  Select,
+  Snackbar,
   Stack,
   Table,
   TableBody,
@@ -29,8 +34,16 @@ import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import AddBoxOutlinedIcon from '@mui/icons-material/AddBoxOutlined'
 import { warehouseApi } from '../api'
-import type { WarehouseItemDetail, WarehouseStockLot } from '../api/types'
-import { formatDateTime, formatNumber, inventoryLabels } from '../utils/labels'
+import type { InventoryCurrency, WarehouseItemDetail, WarehouseStockLot } from '../api/types'
+import {
+  formatDateTime,
+  formatMoney,
+  formatNumber,
+  getCurrencyLabel,
+  INVENTORY_CURRENCIES,
+  inventoryLabels,
+  renderInventoryCurrencySelectValue,
+} from '../utils/labels'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { DetailField, DetailFieldGrid, DetailPanel } from '../components/DetailPanel'
 import { DetailPageSkeleton } from '../components/PageSkeletons'
@@ -56,10 +69,12 @@ export default function WarehouseDetailPage() {
   const [deletingLot, setDeletingLot] = useState(false)
   const [itemDeleteOpen, setItemDeleteOpen] = useState(false)
   const [deletingItem, setDeletingItem] = useState(false)
+  const [currencyChangeOpen, setCurrencyChangeOpen] = useState(false)
   const [form, setForm] = useState({
     name: '',
     category: '',
     unit: '',
+    currency: '' as '' | InventoryCurrency,
     supplier: '',
     notes: '',
     lowStockThreshold: '',
@@ -93,6 +108,7 @@ export default function WarehouseDetailPage() {
       name: item.name,
       category: item.category,
       unit: item.unit,
+      currency: (item.currency as InventoryCurrency | null | undefined) ?? '',
       supplier: item.supplier ?? '',
       notes: item.notes ?? '',
       lowStockThreshold: item.lowStockThreshold?.toString() ?? '',
@@ -106,11 +122,15 @@ export default function WarehouseDetailPage() {
   }
 
   const openReceive = () => {
+    if (!item?.currency) {
+      setError('Спочатку вкажіть валюту позиції (Редагувати).')
+      return
+    }
     setReceiveForm({
       quantity: '1',
       unitCost: '',
       unitSellPrice: '',
-      supplier: item?.supplier ?? '',
+      supplier: item.supplier ?? '',
       notes: '',
     })
     setReceiveOpen(true)
@@ -121,7 +141,11 @@ export default function WarehouseDetailPage() {
     setLotSellPrice(lot.unitSellPrice != null ? String(lot.unitSellPrice) : '')
   }
 
-  const save = async () => {
+  const persistEdit = async () => {
+    if (!form.currency) {
+      setError(inventoryLabels.currencyRequired)
+      return
+    }
     setSaving(true)
     setError(null)
     try {
@@ -129,18 +153,37 @@ export default function WarehouseDetailPage() {
         name: form.name,
         category: form.category,
         unit: form.unit,
+        currency: form.currency,
         supplier: form.supplier || null,
         notes: form.notes || null,
         lowStockThreshold: form.lowStockThreshold === '' ? null : Number(form.lowStockThreshold),
       })
       setItem(updated ?? null)
       setOpen(false)
+      setCurrencyChangeOpen(false)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не вдалося зберегти')
     } finally {
       setSaving(false)
     }
   }
+
+  const save = async () => {
+    if (!form.currency) {
+      setError(inventoryLabels.currencyRequired)
+      return
+    }
+    const previous = item?.currency?.toUpperCase() ?? ''
+    const next = form.currency.toUpperCase()
+    if (previous && previous !== next) {
+      setCurrencyChangeOpen(true)
+      return
+    }
+    await persistEdit()
+  }
+
+  const money = (value?: number | null) =>
+    item?.currency ? formatMoney(value, item.currency) : formatNumber(value)
 
   const saveReceive = async () => {
     const quantity = Number(receiveForm.quantity)
@@ -304,12 +347,6 @@ export default function WarehouseDetailPage() {
         )}
       </Stack>
 
-      {error && (
-        <Alert severity="error" onClose={() => setError(null)}>
-          {error}
-        </Alert>
-      )}
-
       <DetailPanel>
         <DetailFieldGrid>
           <DetailField
@@ -321,6 +358,7 @@ export default function WarehouseDetailPage() {
             value={`${formatNumber(item.quantityAvailable)} ${item.unit}`}
           />
           <DetailField label="Поріг низького запасу" value={formatNumber(item.lowStockThreshold)} />
+          <DetailField label={inventoryLabels.currency} value={getCurrencyLabel(item.currency)} />
           <DetailField fullWidth label="Примітки" value={item.notes || '—'} />
         </DetailFieldGrid>
       </DetailPanel>
@@ -355,10 +393,8 @@ export default function WarehouseDetailPage() {
                 {item.lots.map((lot) => (
                   <TableRow key={lot.lotId}>
                     <TableCell>{formatDateTime(lot.receivedAt)}</TableCell>
-                    <TableCell align="right">{formatNumber(lot.unitCost)}</TableCell>
-                    <TableCell align="right">
-                      {lot.unitSellPrice != null ? formatNumber(lot.unitSellPrice) : '—'}
-                    </TableCell>
+                    <TableCell align="right">{money(lot.unitCost)}</TableCell>
+                    <TableCell align="right">{money(lot.unitSellPrice)}</TableCell>
                     <TableCell align="right">{formatNumber(lot.quantityOnHand)}</TableCell>
                     <TableCell align="right">{formatNumber(lot.quantityReserved)}</TableCell>
                     <TableCell align="right">{formatNumber(lot.quantityFree)}</TableCell>
@@ -470,7 +506,25 @@ export default function WarehouseDetailPage() {
               value={form.unit}
               onChange={(e) => setForm({ ...form, unit: e.target.value })}
             />
-            <Alert severity="info">{inventoryLabels.receiveHint}</Alert>
+            <FormControl fullWidth required>
+              <InputLabel id="warehouse-edit-currency-label">{inventoryLabels.currency}</InputLabel>
+              <Select
+                labelId="warehouse-edit-currency-label"
+                label={inventoryLabels.currency}
+                value={form.currency}
+                displayEmpty
+                renderValue={renderInventoryCurrencySelectValue}
+                onChange={(e) =>
+                  setForm({ ...form, currency: e.target.value as '' | InventoryCurrency })
+                }
+              >
+                {INVENTORY_CURRENCIES.map((c) => (
+                  <MenuItem key={c.code} value={c.code}>
+                    {c.label}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
             <TextField
               label="Постачальник"
               fullWidth
@@ -498,7 +552,12 @@ export default function WarehouseDetailPage() {
           <Button variant="text" onClick={() => setOpen(false)} disabled={saving}>
             Скасувати
           </Button>
-          <Button variant="contained" color="primary" onClick={() => void save()} disabled={saving}>
+          <Button
+            variant="contained"
+            color="primary"
+            onClick={() => void save()}
+            disabled={saving || !form.currency}
+          >
             Зберегти
           </Button>
         </DialogActions>
@@ -620,7 +679,7 @@ export default function WarehouseDetailPage() {
                   ? undefined
                   : lotSellPrice !== '' && Number(lotSellPrice) < lotEditSell.unitCost
                     ? inventoryLabels.sellPriceBelowCost
-                    : `${inventoryLabels.unitCost}: ${formatNumber(lotEditSell.unitCost)}`
+                    : `${inventoryLabels.unitCost}: ${money(lotEditSell.unitCost)}`
               }
             />
           </Stack>
@@ -643,6 +702,18 @@ export default function WarehouseDetailPage() {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <ConfirmDialog
+        open={currencyChangeOpen}
+        title={inventoryLabels.currencyChangeWarningTitle}
+        message={inventoryLabels.currencyChangeWarning}
+        confirmLabel="Змінити валюту"
+        confirmingLabel="Збереження…"
+        confirmColor="warning"
+        confirming={saving}
+        onCancel={() => setCurrencyChangeOpen(false)}
+        onConfirm={() => void persistEdit()}
+      />
 
       <ConfirmDialog
         open={itemDeleteOpen}
@@ -711,6 +782,29 @@ export default function WarehouseDetailPage() {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <Snackbar
+        open={Boolean(error)}
+        autoHideDuration={4000}
+        onClose={() => setError(null)}
+        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+      >
+        <Alert
+          severity="error"
+          variant="outlined"
+          onClose={() => setError(null)}
+          sx={{
+            width: '100%',
+            bgcolor: 'background.paper',
+            borderColor: 'error.main',
+            color: 'error.main',
+            boxShadow: 2,
+            '& .MuiAlert-icon': { color: 'error.main' },
+          }}
+        >
+          {error}
+        </Alert>
+      </Snackbar>
     </Stack>
   )
 }

@@ -274,6 +274,23 @@ export const setActiveCurrency = (currency: string) => {
 
 export const getActiveCurrency = () => activeCurrency
 
+export const INVENTORY_CURRENCIES = [
+  { code: 'UAH', label: 'Гривня (₴)' },
+  { code: 'USD', label: 'Долар ($)' },
+  { code: 'EUR', label: 'Євро (€)' },
+] as const
+
+export const getCurrencyLabel = (currency?: string | null): string => {
+  const code = (currency || '').toUpperCase()
+  return INVENTORY_CURRENCIES.find((c) => c.code === code)?.label ?? (currency || '—')
+}
+
+/** MUI Select: empty selection shows only the floating label (no overlapping placeholder). */
+export const renderInventoryCurrencySelectValue = (selected: unknown): string => {
+  if (selected == null || selected === '') return ''
+  return getCurrencyLabel(String(selected))
+}
+
 export const getCurrencySymbol = (currency?: string | null): string => {
   switch ((currency || activeCurrency).toUpperCase()) {
     case 'UAH':
@@ -324,6 +341,21 @@ export const inventoryLabels = {
   receiveStock: 'Додати на склад',
   unitCost: 'Закупівельна ціна',
   unitSellPrice: 'Ціна продажу',
+  currency: 'Валюта',
+  currencyRequired: 'Оберіть валюту позиції',
+  projectCurrency: 'Валюта акту',
+  projectCurrencyHint:
+    'Обов’язкова для акту. Курси з Говерли (продаж) зберігаються в проєкті й не змінюються при повторній генерації.',
+  projectCurrencyRequired: 'Оберіть валюту акту',
+  exchangeRatesPrefix: 'Курси (',
+  exchangeRatesGoverla: 'Говерла',
+  exchangeRatesSuffix: ', продаж)',
+  refreshExchangeRates: 'Оновити курси',
+  refreshingExchangeRates: 'Оновлення…',
+  noExchangeRates: 'Курси з’являться після вибору валюти та наявності матеріалів в іншій валюті.',
+  currencyChangeWarningTitle: 'Змінити валюту?',
+  currencyChangeWarning:
+    'Ціни не будуть конвертовані автоматично — зміниться лише позначення валюти. Переконайтеся, що суми відповідають новій валюті.',
   sellPriceBelowCost: 'Ціна продажу не може бути нижчою за закупівельну.',
   freeOnLot: 'Вільно в партії',
   allocateLots: 'Розподілити партії',

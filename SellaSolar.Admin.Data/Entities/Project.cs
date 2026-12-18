@@ -41,6 +41,13 @@ public partial class Project
 
     public DateTime UpdatedAt { get; set; }
 
+    /// <summary>Report equivalent currency (USD/UAH/EUR). Required before generating the akt PDF.</summary>
+    [StringLength(10)]
+    public string? Currency { get; set; }
+
+    [InverseProperty("Project")]
+    public virtual ICollection<ProjectExchangeRate> ProjectExchangeRates { get; set; } = new List<ProjectExchangeRate>();
+
     [InverseProperty("Project")]
     public virtual ICollection<ProjectCustomDatum> ProjectCustomData { get; set; } = new List<ProjectCustomDatum>();
 
