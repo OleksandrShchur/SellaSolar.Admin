@@ -11,6 +11,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  Divider,
   FormControl,
   IconButton,
   InputLabel,
@@ -61,6 +62,7 @@ import {
   formatNumber,
   formatPhone,
   formatPhoneInput,
+  getCurrencyLabel,
   hasInvalidNumericChars,
   INVENTORY_CURRENCIES,
   inventoryLabels,
@@ -198,8 +200,10 @@ export default function ProjectDetailPage() {
     customerEmail: '',
     startDate: '',
     endDate: '',
+    currency: '' as '' | InventoryCurrency,
     customData: [] as CustomDataRow[],
   })
+  const [currencySectionEditing, setCurrencySectionEditing] = useState(false)
 
   const [itemOpen, setItemOpen] = useState(false)
   const [itemMode, setItemMode] = useState<'catalog' | 'custom'>('catalog')
@@ -384,6 +388,7 @@ export default function ProjectDetailPage() {
       customerEmail: project.customerEmail ?? '',
       startDate: project.startDate ? project.startDate.slice(0, 10) : '',
       endDate: project.endDate ? project.endDate.slice(0, 10) : '',
+      currency: (project.currency as InventoryCurrency | null | undefined) ?? '',
       customData: project.customData.map((c) => ({ key: c.key, value: c.value })),
     })
     setEditCustomDataErrors(false)
@@ -398,7 +403,7 @@ export default function ProjectDetailPage() {
     }
     setEditCustomDataErrors(false)
     try {
-      const updated = await projectsApi.update(projectId, {
+      let updated = await projectsApi.update(projectId, {
         name: editForm.name,
         description: editForm.description || null,
         address: editForm.address,
@@ -410,8 +415,14 @@ export default function ProjectDetailPage() {
         endDate: editForm.endDate || null,
         customData: normalizeCustomData(editForm.customData),
       })
+      const nextCurrency = editForm.currency || null
+      const prevCurrency = (project?.currency as string | null | undefined) ?? null
+      if (nextCurrency !== prevCurrency) {
+        updated = await projectsApi.updateCurrency(projectId, nextCurrency)
+      }
       setProject(updated ?? null)
       setEditOpen(false)
+      setCurrencySectionEditing(false)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не вдалося зберегти')
     }
@@ -1035,81 +1046,119 @@ export default function ProjectDetailPage() {
               {canManageProject && (
                 <DetailSection title={inventoryLabels.projectCurrency}>
                   <Stack spacing={2}>
-                    <Typography
-                      variant="body2"
-                      sx={{ color: brandColors.textSecondary, lineHeight: 1.45, maxWidth: 560 }}
-                    >
-                      {inventoryLabels.projectCurrencyHint}
-                    </Typography>
-                    <Stack
-                      direction={{ xs: 'column', sm: 'row' }}
-                      spacing={1.25}
-                      alignItems={{ sm: 'flex-start' }}
-                    >
-                      <FormControl
-                        size="small"
-                        sx={{ minWidth: { xs: '100%', sm: 240 } }}
-                        disabled={currencySaving}
+                    {currencySectionEditing ? (
+                      <Stack
+                        direction={{ xs: 'column', sm: 'row' }}
+                        spacing={1.25}
+                        alignItems={{ sm: 'flex-start' }}
                       >
-                        <InputLabel id="project-report-currency-label">
-                          {inventoryLabels.projectCurrency}
-                        </InputLabel>
-                        <Select
-                          labelId="project-report-currency-label"
-                          label={inventoryLabels.projectCurrency}
-                          value={(project.currency as InventoryCurrency | null | undefined) ?? ''}
-                          displayEmpty
-                          renderValue={renderInventoryCurrencySelectValue}
-                          onChange={(e) =>
-                            void saveProjectCurrency(e.target.value as '' | InventoryCurrency)
-                          }
+                        <FormControl
+                          size="small"
+                          sx={{ minWidth: { xs: '100%', sm: 240 } }}
+                          disabled={currencySaving}
+                        >
+                          <Select
+                            displayEmpty
+                            value={(project.currency as InventoryCurrency | null | undefined) ?? ''}
+                            renderValue={renderInventoryCurrencySelectValue}
+                            onChange={(e) =>
+                              void saveProjectCurrency(e.target.value as '' | InventoryCurrency)
+                            }
+                            inputProps={{ 'aria-label': inventoryLabels.projectCurrency }}
+                            sx={{
+                              bgcolor: brandColors.morningBg,
+                              fontWeight: 600,
+                            }}
+                          >
+                            <MenuItem value="">
+                              <em>Не обрано</em>
+                            </MenuItem>
+                            {INVENTORY_CURRENCIES.map((c) => (
+                              <MenuItem key={c.code} value={c.code}>
+                                {c.label}
+                              </MenuItem>
+                            ))}
+                          </Select>
+                        </FormControl>
+                        <Button
+                          variant="outlined"
+                          color="primary"
+                          size="medium"
+                          disabled={!project.currency || ratesRefreshing || currencySaving}
+                          onClick={() => void refreshProjectRates()}
                           sx={{
+                            alignSelf: { sm: 'stretch' },
+                            px: 2,
+                            fontWeight: 700,
                             bgcolor: brandColors.morningBg,
-                            fontWeight: 600,
                           }}
                         >
-                          <MenuItem value="">
-                            <em>Не обрано</em>
-                          </MenuItem>
-                          {INVENTORY_CURRENCIES.map((c) => (
-                            <MenuItem key={c.code} value={c.code}>
-                              {c.label}
-                            </MenuItem>
-                          ))}
-                        </Select>
-                      </FormControl>
-                      <Button
-                        variant="outlined"
-                        color="primary"
-                        size="medium"
-                        disabled={!project.currency || ratesRefreshing || currencySaving}
-                        onClick={() => void refreshProjectRates()}
-                        sx={{
-                          alignSelf: { sm: 'stretch' },
-                          px: 2,
-                          fontWeight: 700,
-                          bgcolor: brandColors.morningBg,
-                        }}
+                          {ratesRefreshing
+                            ? inventoryLabels.refreshingExchangeRates
+                            : inventoryLabels.refreshExchangeRates}
+                        </Button>
+                        <Button
+                          variant="text"
+                          size="medium"
+                          onClick={() => setCurrencySectionEditing(false)}
+                          sx={{ alignSelf: { sm: 'stretch' }, fontWeight: 700 }}
+                        >
+                          Готово
+                        </Button>
+                      </Stack>
+                    ) : (
+                      <Stack
+                        direction="row"
+                        spacing={1.25}
+                        alignItems="center"
+                        justifyContent="space-between"
+                        flexWrap="wrap"
+                        useFlexGap
                       >
-                        {ratesRefreshing
-                          ? inventoryLabels.refreshingExchangeRates
-                          : inventoryLabels.refreshExchangeRates}
-                      </Button>
-                    </Stack>
+                        <Typography
+                          sx={{
+                            color: brandColors.slateInk,
+                            fontWeight: 600,
+                            fontSize: '0.9875rem',
+                            lineHeight: 1.5,
+                          }}
+                        >
+                          {project.currency
+                            ? getCurrencyLabel(project.currency)
+                            : 'Не обрано'}
+                        </Typography>
+                        <Button
+                          variant="outlined"
+                          size="small"
+                          startIcon={<EditOutlinedIcon />}
+                          onClick={() => setCurrencySectionEditing(true)}
+                          sx={{ fontWeight: 700, bgcolor: brandColors.morningBg }}
+                        >
+                          Змінити
+                        </Button>
+                      </Stack>
+                    )}
+
                     <Box
                       sx={{
-                        p: 1.75,
+                        pt: 2,
+                        pr: 2,
+                        pb: 2,
+                        pl: 2,
                         borderRadius: 2,
                         border: '1.5px solid',
                         borderColor: brandColors.borderStrong,
                         bgcolor: brandColors.morningBg,
+                        boxSizing: 'border-box',
                       }}
                     >
                       <Typography
                         variant="overline"
                         component="div"
                         sx={{
+                          m: 0,
                           mb: 1.25,
+                          lineHeight: 1.35,
                           color: brandColors.textMuted,
                           letterSpacing: '0.06em',
                           fontWeight: 700,
@@ -1136,9 +1185,22 @@ export default function ProjectDetailPage() {
                           {inventoryLabels.noExchangeRates}
                         </Typography>
                       ) : (
-                        <Stack spacing={1.25}>
+                        <Stack
+                          direction={{ xs: 'column', sm: 'row' }}
+                          spacing={{ xs: 1.5, sm: 2.5 }}
+                          divider={
+                            <Divider
+                              orientation="vertical"
+                              flexItem
+                              sx={{
+                                display: { xs: 'none', sm: 'block' },
+                                borderColor: brandColors.borderStrong,
+                              }}
+                            />
+                          }
+                        >
                           {(project.exchangeRates ?? []).map((rate) => (
-                            <Box key={rate.fromCurrency}>
+                            <Box key={rate.fromCurrency} sx={{ minWidth: 0 }}>
                               <Typography
                                 sx={{
                                   fontWeight: 800,
@@ -1768,6 +1830,34 @@ export default function ProjectDetailPage() {
               value={editForm.endDate}
               onChange={(e) => setEditForm({ ...editForm, endDate: e.target.value })}
             />
+            <FormControl fullWidth>
+              <InputLabel id="project-edit-currency-label">{inventoryLabels.projectCurrency}</InputLabel>
+              <Select
+                labelId="project-edit-currency-label"
+                label={inventoryLabels.projectCurrency}
+                value={editForm.currency}
+                displayEmpty
+                renderValue={renderInventoryCurrencySelectValue}
+                onChange={(e) =>
+                  setEditForm({
+                    ...editForm,
+                    currency: e.target.value as '' | InventoryCurrency,
+                  })
+                }
+              >
+                <MenuItem value="">
+                  <em>Не обрано</em>
+                </MenuItem>
+                {INVENTORY_CURRENCIES.map((c) => (
+                  <MenuItem key={c.code} value={c.code}>
+                    {c.label}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+            <Typography variant="caption" color="text.secondary">
+              Необов’язково. Потрібна лише для генерації акту.
+            </Typography>
             <CustomDataEditor
               rows={editForm.customData}
               onChange={(customData) => {

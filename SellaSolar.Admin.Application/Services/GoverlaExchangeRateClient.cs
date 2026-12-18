@@ -7,7 +7,7 @@ using SellaSolar.Admin.Domain.Constants;
 namespace SellaSolar.Admin.Application.Services;
 
 /// <summary>
-/// Reads cash sell (ask) rates from Goverla GraphQL API (https://goverla.ua / api.goverla.ua).
+/// Reads cash buy (bid) rates from Goverla GraphQL API (https://goverla.ua / api.goverla.ua).
 /// Quotes are vs UAH.
 /// </summary>
 public class GoverlaExchangeRateClient
@@ -18,7 +18,7 @@ public class GoverlaExchangeRateClient
           point(alias: $alias) {
             rates {
               currency { codeAlpha exponent }
-              ask { absolute updatedAt }
+              bid { absolute updatedAt }
             }
           }
         }
@@ -35,7 +35,7 @@ public class GoverlaExchangeRateClient
                 "SellaSolar.Admin/1.0");
     }
 
-    public async Task<GoverlaUahQuotes> GetSellQuotesVsUahAsync(CancellationToken ct = default)
+    public async Task<GoverlaUahQuotes> GetBuyQuotesVsUahAsync(CancellationToken ct = default)
     {
         var payload = new
         {
@@ -78,10 +78,10 @@ public class GoverlaExchangeRateClient
             if (code is not ("USD" or "EUR"))
                 continue;
 
-            if (!rate.TryGetProperty("ask", out var ask))
+            if (!rate.TryGetProperty("bid", out var bid))
                 continue;
 
-            var absolute = ask.GetProperty("absolute").GetInt64();
+            var absolute = bid.GetProperty("absolute").GetInt64();
             var exponent = currency.TryGetProperty("exponent", out var expEl)
                 ? expEl.GetInt32()
                 : 2;
@@ -92,7 +92,7 @@ public class GoverlaExchangeRateClient
             if (value <= 0)
                 continue;
 
-            var updatedAt = ask.TryGetProperty("updatedAt", out var updatedEl)
+            var updatedAt = bid.TryGetProperty("updatedAt", out var updatedEl)
                 && updatedEl.ValueKind == JsonValueKind.String
                 && DateTime.TryParse(
                     updatedEl.GetString(),
@@ -106,18 +106,18 @@ public class GoverlaExchangeRateClient
         }
 
         if (!quotes.ContainsKey(Currencies.Usd) || !quotes.ContainsKey(Currencies.Eur))
-            throw new ValidationException("Говерла не повернула курси продажу USD/EUR.");
+            throw new ValidationException("Говерла не повернула курси купівлі USD/EUR.");
 
         return new GoverlaUahQuotes(quotes);
     }
 }
 
-public sealed record GoverlaQuote(decimal AskVsUah, DateTime UpdatedAtUtc);
+public sealed record GoverlaQuote(decimal BidVsUah, DateTime UpdatedAtUtc);
 
 public sealed record GoverlaUahQuotes(IReadOnlyDictionary<string, GoverlaQuote> ByCode)
 {
-    public IReadOnlyDictionary<string, decimal> AskValues =>
-        ByCode.ToDictionary(kv => kv.Key, kv => kv.Value.AskVsUah, StringComparer.OrdinalIgnoreCase);
+    public IReadOnlyDictionary<string, decimal> BidValues =>
+        ByCode.ToDictionary(kv => kv.Key, kv => kv.Value.BidVsUah, StringComparer.OrdinalIgnoreCase);
 
     public DateTime RateDateForPair(string fromCurrency, string toCurrency)
     {

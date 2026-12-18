@@ -344,12 +344,10 @@ export const inventoryLabels = {
   currency: 'Валюта',
   currencyRequired: 'Оберіть валюту позиції',
   projectCurrency: 'Валюта акту',
-  projectCurrencyHint:
-    'Обов’язкова для акту. Курси з Говерли (продаж) зберігаються в проєкті й не змінюються при повторній генерації.',
   projectCurrencyRequired: 'Оберіть валюту акту',
   exchangeRatesPrefix: 'Курси (',
   exchangeRatesGoverla: 'Говерла',
-  exchangeRatesSuffix: ', продаж)',
+  exchangeRatesSuffix: ', купівля)',
   refreshExchangeRates: 'Оновити курси',
   refreshingExchangeRates: 'Оновлення…',
   noExchangeRates: 'Курси з’являться після вибору валюти та наявності матеріалів в іншій валюті.',

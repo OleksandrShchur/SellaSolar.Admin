@@ -606,7 +606,7 @@ public class ProjectReportService
                             ratesCol.Item().Text(text =>
                             {
                                 text.DefaultTextStyle(x => x.FontSize(8).Bold());
-                                text.Span("Курси валют (продаж, ");
+                                text.Span("Курси валют (купівля, ");
                                 text.Span("Говерла")
                                     .FontColor(Colors.Blue.Medium)
                                     .Underline();

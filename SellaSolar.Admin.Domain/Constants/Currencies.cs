@@ -36,12 +36,12 @@ public static class Currencies
 
     /// <summary>
     /// Builds rate as 1 <paramref name="fromCurrency"/> = X <paramref name="toCurrency"/>
-    /// from Goverla sell quotes vs UAH (ask).
+    /// from Goverla buy quotes vs UAH (bid).
     /// </summary>
     public static decimal RateFromUahQuotes(
         string fromCurrency,
         string toCurrency,
-        IReadOnlyDictionary<string, decimal> askVsUah)
+        IReadOnlyDictionary<string, decimal> bidVsUah)
     {
         var from = Normalize(fromCurrency);
         var to = Normalize(toCurrency);
@@ -52,8 +52,8 @@ public static class Currencies
         {
             if (code == Uah)
                 return 1m;
-            if (!askVsUah.TryGetValue(code, out var rate) || rate <= 0)
-                throw new InvalidOperationException($"Немає курсу продажу {code}/UAH з Говерли.");
+            if (!bidVsUah.TryGetValue(code, out var rate) || rate <= 0)
+                throw new InvalidOperationException($"Немає курсу купівлі {code}/UAH з Говерли.");
             return rate;
         }
 
