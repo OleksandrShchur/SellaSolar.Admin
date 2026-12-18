@@ -1000,25 +1000,37 @@ export default function ProjectDetailPage() {
         <Box sx={{ p: panelPad }}>
           <TabPanel value={tab} index={0} direction={tabDirection}>
             <Stack spacing={3}>
-              <DetailFieldGrid columns={{ xs: 1, sm: 2 }}>
-                <DetailField fullWidth label="Адреса" value={project.address || '—'} />
-                <DetailField fullWidth label="Опис" value={project.description || '—'} />
-                <DetailField label="Клієнт" value={project.customerName || '—'} />
-                <DetailField label="Телефон">
-                  {project.customerPhone && toTelHref(project.customerPhone) ? (
-                    <Link href={toTelHref(project.customerPhone)!} underline="hover" color="inherit">
-                      {formatPhone(project.customerPhone)}
-                    </Link>
-                  ) : (
-                    '—'
-                  )}
-                </DetailField>
-                <DetailField label="Email" value={project.customerEmail || '—'} />
-                <DetailField label="Початок" value={formatDate(project.startDate)} />
-                <DetailField label="Кінець" value={formatDate(project.endDate)} />
-                <DetailField label="Створено" value={formatDateTime(project.createdAt)} />
-                <DetailField label="Оновлено" value={formatDateTime(project.updatedAt)} />
-              </DetailFieldGrid>
+              <DetailSection title="Основне" divided={false}>
+                <DetailFieldGrid columns={{ xs: 1, sm: 2 }}>
+                  <DetailField fullWidth label="Адреса" value={project.address || '—'} />
+                  <DetailField fullWidth label="Опис" value={project.description || '—'} />
+                </DetailFieldGrid>
+              </DetailSection>
+
+              <DetailSection title="Контакти">
+                <DetailFieldGrid columns={{ xs: 1, sm: 2 }}>
+                  <DetailField label="Клієнт" value={project.customerName || '—'} />
+                  <DetailField label="Телефон">
+                    {project.customerPhone && toTelHref(project.customerPhone) ? (
+                      <Link href={toTelHref(project.customerPhone)!} underline="hover" color="inherit">
+                        {formatPhone(project.customerPhone)}
+                      </Link>
+                    ) : (
+                      '—'
+                    )}
+                  </DetailField>
+                  <DetailField fullWidth label="Email" value={project.customerEmail || '—'} />
+                </DetailFieldGrid>
+              </DetailSection>
+
+              <DetailSection title="Терміни">
+                <DetailFieldGrid columns={{ xs: 1, sm: 2 }}>
+                  <DetailField label="Початок" value={formatDate(project.startDate)} />
+                  <DetailField label="Кінець" value={formatDate(project.endDate)} />
+                  <DetailField label="Створено" value={formatDateTime(project.createdAt)} />
+                  <DetailField label="Оновлено" value={formatDateTime(project.updatedAt)} />
+                </DetailFieldGrid>
+              </DetailSection>
 
               {canManageProject && (
                 <DetailSection title={inventoryLabels.projectCurrency}>

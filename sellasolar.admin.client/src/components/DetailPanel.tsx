@@ -144,15 +144,22 @@ type DetailSectionProps = {
   title?: string
   children: ReactNode
   spacing?: number
+  /** Top border separator. Set false for the first section in a stack. */
+  divided?: boolean
 }
 
-export function DetailSection({ title, children, spacing = 1.75 }: DetailSectionProps) {
+export function DetailSection({
+  title,
+  children,
+  spacing = 1.75,
+  divided = true,
+}: DetailSectionProps) {
   return (
     <Stack
       spacing={spacing}
       sx={{
-        pt: 0.5,
-        borderTop: `1px solid ${brandColors.border}`,
+        pt: divided ? 0.5 : 0,
+        borderTop: divided ? `1px solid ${brandColors.border}` : undefined,
       }}
     >
       {title ? (
