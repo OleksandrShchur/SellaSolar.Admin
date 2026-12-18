@@ -3,16 +3,12 @@ using SellaSolar.Admin.Application.Common;
 using SellaSolar.Admin.Application.DTOs;
 using SellaSolar.Admin.Data.Context;
 using SellaSolar.Admin.Data.Entities;
+using SellaSolar.Admin.Domain.Constants;
 
 namespace SellaSolar.Admin.Application.Services;
 
 public class AppSettingsService
 {
-    private static readonly HashSet<string> SupportedCurrencies = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "USD", "UAH", "EUR"
-    };
-
     private readonly SellaSolarAdminContext _db;
 
     public AppSettingsService(SellaSolarAdminContext db)
@@ -51,7 +47,7 @@ public class AppSettingsService
         entity.Phone = request.Phone.Trim();
         entity.Address = request.Address.Trim();
         entity.Email = request.Email.Trim();
-        entity.Currency = request.Currency.Trim().ToUpperInvariant();
+        entity.Currency = Currencies.Normalize(request.Currency);
         entity.UpdatedAt = DateTime.UtcNow;
 
         await _db.SaveChangesAsync(ct);
@@ -131,7 +127,7 @@ public class AppSettingsService
         if (request.Email.Length > 200)
             throw new ValidationException("Email не може перевищувати 200 символів.");
 
-        if (string.IsNullOrWhiteSpace(request.Currency) || !SupportedCurrencies.Contains(request.Currency.Trim()))
+        if (!Currencies.IsSupported(request.Currency))
             throw new ValidationException("Непідтримувана валюта. Дозволені: USD, UAH, EUR.");
     }
 

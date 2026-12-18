@@ -14,15 +14,18 @@ public class ProjectsController : ControllerBase
 {
     private readonly ProjectService _projects;
     private readonly ProjectReportService _reports;
+    private readonly ProjectCurrencyService _projectCurrency;
     private readonly IWebHostEnvironment _env;
 
     public ProjectsController(
         ProjectService projects,
         ProjectReportService reports,
+        ProjectCurrencyService projectCurrency,
         IWebHostEnvironment env)
     {
         _projects = projects;
         _reports = reports;
+        _projectCurrency = projectCurrency;
         _env = env;
     }
 
@@ -135,6 +138,53 @@ public class ProjectsController : ControllerBase
         }
     }
 
+    [HttpPut("{id:int}/currency")]
+    public async Task<ActionResult<ProjectDetailDto>> UpdateCurrency(
+        int id,
+        [FromBody] UpdateProjectCurrencyRequest request,
+        CancellationToken ct)
+    {
+        try
+        {
+            await _projectCurrency.SetCurrencyAsync(id, request.Currency, ct);
+            var detail = await _projects.GetByIdAsync(id, ct);
+            return detail is null ? NotFound() : Ok(detail);
+        }
+        catch (NotFoundException)
+        {
+            return NotFound();
+        }
+        catch (ValidationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpPost("{id:int}/exchange-rates/refresh")]
+    public async Task<ActionResult<ProjectDetailDto>> RefreshExchangeRates(
+        int id,
+        [FromBody] RefreshProjectExchangeRatesRequest? request,
+        CancellationToken ct)
+    {
+        try
+        {
+            await _projectCurrency.EnsureExchangeRatesAsync(
+                id,
+                forceRefresh: request?.ForceRefresh ?? true,
+                ct);
+            var detail = await _projects.GetByIdAsync(id, ct);
+            return detail is null ? NotFound() : Ok(detail);
+        }
+        catch (NotFoundException)
+        {
+            return NotFound();
+        }
+        catch (ValidationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
     [HttpGet("{id:int}/report/readiness")]
     public async Task<ActionResult<ProjectReportReadinessDto>> GetReportReadiness(int id, CancellationToken ct)
     {
@@ -163,6 +213,10 @@ public class ProjectsController : ControllerBase
         catch (ConflictException ex)
         {
             return Conflict(new { message = ex.Message });
+        }
+        catch (ValidationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
         }
     }
 

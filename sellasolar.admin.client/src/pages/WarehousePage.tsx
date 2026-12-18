@@ -36,8 +36,15 @@ import FolderOpenOutlinedIcon from '@mui/icons-material/FolderOpenOutlined'
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined'
 import SearchIcon from '@mui/icons-material/Search'
 import { warehouseApi } from '../api'
-import type { NonCatalogPurchaseRequest, WarehouseItemList } from '../api/types'
-import { formatNumber, inventoryLabels, statusLabel } from '../utils/labels'
+import type { InventoryCurrency, NonCatalogPurchaseRequest, WarehouseItemList } from '../api/types'
+import {
+  formatNumber,
+  getCurrencyLabel,
+  INVENTORY_CURRENCIES,
+  inventoryLabels,
+  renderInventoryCurrencySelectValue,
+  statusLabel,
+} from '../utils/labels'
 import AddFab from '../components/AddFab'
 import { surfaceSx, panelPad, dataGridSx } from '../components/DetailPanel'
 import { CardListSkeleton } from '../components/PageSkeletons'
@@ -62,6 +69,7 @@ const emptyForm = {
   category: '',
   unit: 'шт',
   quantityInStock: '0',
+  currency: '' as '' | InventoryCurrency,
   unitCost: '',
   unitSellPrice: '',
   supplier: '',
@@ -89,6 +97,8 @@ export default function WarehousePage() {
   const [form, setForm] = useState(emptyForm)
   const [saving, setSaving] = useState(false)
   const [promotingId, setPromotingId] = useState<number | null>(null)
+  const [promoteRequest, setPromoteRequest] = useState<NonCatalogPurchaseRequest | null>(null)
+  const [promoteCurrency, setPromoteCurrency] = useState<'' | InventoryCurrency>('')
   const [purchaseRequestsExpanded, setPurchaseRequestsExpanded] = useState(false)
 
   const togglePurchaseRequests = () => {
@@ -146,6 +156,12 @@ export default function WarehousePage() {
           </Typography>
         </Box>
       ),
+    },
+    {
+      field: 'currency',
+      headerName: inventoryLabels.currency,
+      width: 110,
+      valueGetter: (_value, row) => getCurrencyLabel(row.currency),
     },
     { field: 'category', headerName: 'Категорія', width: 140 },
     {
@@ -214,12 +230,18 @@ export default function WarehousePage() {
   const save = async () => {
     setSaving(true)
     setError(null)
+    if (!form.currency) {
+      setError(inventoryLabels.currencyRequired)
+      setSaving(false)
+      return
+    }
     const qty = Number(form.quantityInStock)
     const body = {
       name: form.name,
       category: form.category,
       unit: form.unit,
       quantityInStock: qty,
+      currency: form.currency,
       price: form.unitCost === '' ? null : Number(form.unitCost),
       unitSellPrice: form.unitSellPrice === '' ? null : Number(form.unitSellPrice),
       supplier: form.supplier || null,
@@ -249,11 +271,20 @@ export default function WarehousePage() {
     }
   }
 
-  const addToCatalog = async (projectItemId: number) => {
-    setPromotingId(projectItemId)
+  const openPromoteToCatalog = (req: NonCatalogPurchaseRequest) => {
+    setPromoteRequest(req)
+    setPromoteCurrency('')
+  }
+
+  const confirmPromoteToCatalog = async () => {
+    if (!promoteRequest || !promoteCurrency) return
+    setPromotingId(promoteRequest.projectItemId)
     setError(null)
     try {
-      await warehouseApi.addPurchaseRequestToCatalog(projectItemId)
+      await warehouseApi.addPurchaseRequestToCatalog(promoteRequest.projectItemId, {
+        currency: promoteCurrency,
+      })
+      setPromoteRequest(null)
       await load()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не вдалося додати в каталог')
@@ -507,7 +538,7 @@ export default function WarehousePage() {
                         key: 'catalog',
                         label: inventoryLabels.addToCatalog,
                         icon: <AddIcon fontSize="small" />,
-                        onClick: () => void addToCatalog(req.projectItemId),
+                        onClick: () => openPromoteToCatalog(req),
                         disabled: promotingId === req.projectItemId,
                       },
                     ]
@@ -603,7 +634,9 @@ export default function WarehousePage() {
                               {row.name}
                             </Typography>
                             <Typography variant="body2" color="text.secondary" mt={0.5} component="div">
-                              {row.category} · {inventoryLabels.onHand}:{' '}
+                              {row.category}
+                              {row.currency ? ` · ${getCurrencyLabel(row.currency)}` : ''} ·{' '}
+                              {inventoryLabels.onHand}:{' '}
                               <AnimatedNumber value={row.quantityInStock} format={(n) => formatNumber(n)} />{' '}
                               {row.unit} · {inventoryLabels.available}:{' '}
                               <AnimatedNumber value={row.quantityAvailable} format={(n) => formatNumber(n)} />{' '}
@@ -712,6 +745,25 @@ export default function WarehousePage() {
               value={form.unit}
               onChange={(e) => setForm({ ...form, unit: e.target.value })}
             />
+            <FormControl fullWidth required>
+              <InputLabel id="warehouse-create-currency-label">{inventoryLabels.currency}</InputLabel>
+              <Select
+                labelId="warehouse-create-currency-label"
+                label={inventoryLabels.currency}
+                value={form.currency}
+                displayEmpty
+                renderValue={renderInventoryCurrencySelectValue}
+                onChange={(e) =>
+                  setForm({ ...form, currency: e.target.value as '' | InventoryCurrency })
+                }
+              >
+                {INVENTORY_CURRENCIES.map((c) => (
+                  <MenuItem key={c.code} value={c.code}>
+                    {c.label}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
             <TextField
               label="Кількість на складі"
               type="number"
@@ -786,12 +838,67 @@ export default function WarehousePage() {
             onClick={() => void save()}
             disabled={
               saving ||
+              !form.currency ||
               (form.unitSellPrice !== '' &&
                 form.unitCost !== '' &&
                 Number(form.unitSellPrice) < Number(form.unitCost))
             }
           >
             Зберегти
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={promoteRequest != null}
+        onClose={() => {
+          if (promotingId == null) setPromoteRequest(null)
+        }}
+        fullWidth
+        maxWidth="xs"
+      >
+        <DialogTitle>{inventoryLabels.addToCatalog}</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} mt={1}>
+            {promoteRequest && (
+              <Typography variant="body2" color="text.secondary">
+                {promoteRequest.name} · {promoteRequest.category} · {promoteRequest.unit}
+              </Typography>
+            )}
+            <FormControl fullWidth required>
+              <InputLabel id="warehouse-promote-currency-label">{inventoryLabels.currency}</InputLabel>
+              <Select
+                labelId="warehouse-promote-currency-label"
+                label={inventoryLabels.currency}
+                value={promoteCurrency}
+                displayEmpty
+                renderValue={renderInventoryCurrencySelectValue}
+                onChange={(e) => setPromoteCurrency(e.target.value as '' | InventoryCurrency)}
+              >
+                {INVENTORY_CURRENCIES.map((c) => (
+                  <MenuItem key={c.code} value={c.code}>
+                    {c.label}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button
+            variant="text"
+            disabled={promotingId != null}
+            onClick={() => setPromoteRequest(null)}
+          >
+            Скасувати
+          </Button>
+          <Button
+            variant="contained"
+            color="primary"
+            disabled={!promoteCurrency || promotingId != null}
+            onClick={() => void confirmPromoteToCatalog()}
+          >
+            {promotingId != null ? 'Додавання…' : inventoryLabels.addToCatalog}
           </Button>
         </DialogActions>
       </Dialog>

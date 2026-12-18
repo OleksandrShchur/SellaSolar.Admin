@@ -26,8 +26,31 @@ BEGIN
         StartDate       DATETIME2       NULL,
         EndDate         DATETIME2       NULL,
         CreatedAt       DATETIME2       NOT NULL CONSTRAINT DF_Projects_CreatedAt DEFAULT (SYSUTCDATETIME()),
-        UpdatedAt       DATETIME2       NOT NULL CONSTRAINT DF_Projects_UpdatedAt DEFAULT (SYSUTCDATETIME())
+        UpdatedAt       DATETIME2       NOT NULL CONSTRAINT DF_Projects_UpdatedAt DEFAULT (SYSUTCDATETIME()),
+        Currency        NVARCHAR(10)    NULL,
+        CONSTRAINT CK_Projects_Currency CHECK (Currency IS NULL OR Currency IN (N'USD', N'UAH', N'EUR'))
     )
+END
+
+IF OBJECT_ID(N'dbo.ProjectExchangeRates', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.ProjectExchangeRates
+    (
+        Id INT NOT NULL IDENTITY(1,1) CONSTRAINT PK_ProjectExchangeRates PRIMARY KEY,
+        ProjectId INT NOT NULL,
+        FromCurrency NVARCHAR(10) NOT NULL,
+        Rate DECIMAL(18, 8) NOT NULL,
+        RateDate DATETIME2 NOT NULL,
+        FetchedAt DATETIME2 NOT NULL CONSTRAINT DF_ProjectExchangeRates_FetchedAt DEFAULT (SYSUTCDATETIME()),
+        Source NVARCHAR(50) NOT NULL CONSTRAINT DF_ProjectExchangeRates_Source DEFAULT (N'Goverla'),
+        CONSTRAINT FK_ProjectExchangeRates_Projects
+            FOREIGN KEY (ProjectId) REFERENCES dbo.Projects (Id) ON DELETE CASCADE,
+        CONSTRAINT UQ_ProjectExchangeRates_Project_From UNIQUE (ProjectId, FromCurrency),
+        CONSTRAINT CK_ProjectExchangeRates_FromCurrency
+            CHECK (FromCurrency IN (N'USD', N'UAH', N'EUR')),
+        CONSTRAINT CK_ProjectExchangeRates_Rate CHECK (Rate > 0)
+    )
+    CREATE INDEX IX_ProjectExchangeRates_ProjectId ON dbo.ProjectExchangeRates (ProjectId)
 END
 
 IF OBJECT_ID(N'dbo.ProjectPhotos', N'U') IS NULL
@@ -67,9 +90,12 @@ BEGIN
         Price               DECIMAL(18,2)   NULL,
         Supplier            NVARCHAR(200)   NULL,
         Notes               NVARCHAR(MAX)   NULL,
-        LowStockThreshold   DECIMAL(18,2)   NULL
+        LowStockThreshold   DECIMAL(18,2)   NULL,
+        Currency            NVARCHAR(10)    NULL,
+        CONSTRAINT CK_WarehouseItems_Currency CHECK (Currency IS NULL OR Currency IN (N'USD', N'UAH', N'EUR'))
     )
 END
+
 
 -- Identity must exist before ProjectWorkers FK to AspNetUsers
 IF OBJECT_ID(N'dbo.AuthSecurityLogs', N'U') IS NULL

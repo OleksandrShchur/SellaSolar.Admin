@@ -35,6 +35,8 @@ public class ProjectReportService
         "e.mail: sella.solarix@gmail.com",
     ];
 
+    private const string GoverlaUrl = "https://goverla.ua/";
+
     private const string AcceptanceText =
         "Замовник підтверджує, що роботи виконані в повному обсязі, а обладнання передане відповідно до погодженої специфікації. " +
         "Зауважень щодо якості виконаних робіт, комплектності та стану переданого обладнання не має. " +
@@ -42,11 +44,16 @@ public class ProjectReportService
 
     private readonly SellaSolarAdminContext _db;
     private readonly IHostEnvironment _env;
+    private readonly ProjectCurrencyService _projectCurrency;
 
-    public ProjectReportService(SellaSolarAdminContext db, IHostEnvironment env)
+    public ProjectReportService(
+        SellaSolarAdminContext db,
+        IHostEnvironment env,
+        ProjectCurrencyService projectCurrency)
     {
         _db = db;
         _env = env;
+        _projectCurrency = projectCurrency;
     }
 
     public async Task<ProjectReportReadinessDto> GetReadinessAsync(int projectId, CancellationToken ct = default)
@@ -70,15 +77,33 @@ public class ProjectReportService
                 readiness.Message
                 ?? "Не всі матеріали закуплені та розподілені по партіях.");
 
+        // Fetch only missing rates; keep frozen values on regenerate.
+        await _projectCurrency.EnsureExchangeRatesAsync(projectId, forceRefresh: false, ct);
+        project = await LoadProjectAsync(projectId, ct)
+            ?? throw new NotFoundException("Project not found.");
+
         var settings = await _db.AppSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == 1, ct);
         var companyTitle = !string.IsNullOrWhiteSpace(settings?.CompanyName) ? settings.CompanyName : "SELLA SOLAR";
         var sellerLines = BuildSellerLines(settings);
-        var currencySymbol = ResolveCurrencySymbol(settings?.Currency);
 
-        var lines = BuildLines(project);
+        var projectCurrency = Currencies.Normalize(project.Currency!);
+        var lines = BuildLines(project, projectCurrency);
+        var rates = project.ProjectExchangeRates
+            .ToDictionary(
+                r => Currencies.Normalize(r.FromCurrency),
+                r => r.Rate,
+                StringComparer.OrdinalIgnoreCase);
+        var equivalent = BuildEquivalent(lines, projectCurrency, rates, project.ProjectExchangeRates);
         var generatedAt = DateTime.Now;
         var logoPath = ResolveLogoPath();
-        var pdf = BuildPdf(project, lines, generatedAt, logoPath, companyTitle, sellerLines, currencySymbol);
+        var pdf = BuildPdf(
+            project,
+            lines,
+            generatedAt,
+            logoPath,
+            companyTitle,
+            sellerLines,
+            equivalent);
         var safeName = SanitizeFileName(project.Name);
         var fileName = $"akt-{safeName}-{generatedAt:yyyyMMdd}.pdf";
         return (pdf, fileName);
@@ -97,7 +122,6 @@ public class ProjectReportService
         var currency = !string.IsNullOrWhiteSpace(overrideSettings?.Currency)
             ? overrideSettings.Currency
             : (settings?.Currency ?? "USD");
-        var currencySymbol = ResolveCurrencySymbol(currency);
 
         var sellerLines = overrideSettings is not null
             ? BuildSellerLinesFromRequest(overrideSettings)
@@ -117,14 +141,27 @@ public class ProjectReportService
             UpdatedAt = DateTime.Now
         };
 
+        var sampleCurrency = Currencies.Normalize(currency);
         var sampleLines = new List<ReportLine>
         {
-            new("Сонячна панель 400Вт", 5500m, 36m, "шт", 198000m),
-            new("Інвертор 5кВт", 20000m, 2m, "шт", 40000m)
+            new("Сонячна панель 400Вт", 5500m, 36m, "шт", 198000m, sampleCurrency),
+            new("Інвертор 5кВт", 20000m, 2m, "шт", 40000m, sampleCurrency)
         };
 
         var generatedAt = DateTime.Now;
-        var pdf = BuildPdf(sampleProject, sampleLines, generatedAt, logoPath, companyTitle, sellerLines, currencySymbol);
+        var sampleEquivalent = new ReportEquivalent(
+            Currencies.Normalize(currency),
+            sampleLines.Sum(l => l.Total),
+            Array.Empty<ReportRateLine>(),
+            IsSameAsLineCurrencies: true);
+        var pdf = BuildPdf(
+            sampleProject,
+            sampleLines,
+            generatedAt,
+            logoPath,
+            companyTitle,
+            sellerLines,
+            sampleEquivalent);
         return (pdf, "akt-sample.pdf");
     }
 
@@ -150,6 +187,7 @@ public class ProjectReportService
             .Include(p => p.ProjectItems).ThenInclude(i => i.ProjectItemLotAllocations)
                 .ThenInclude(a => a.WarehouseStockLot)
             .Include(p => p.ProjectExpenses)
+            .Include(p => p.ProjectExchangeRates)
             .FirstOrDefaultAsync(p => p.Id == projectId, ct);
 
     private static ProjectReportReadinessDto EvaluateReadiness(Project project)
@@ -163,8 +201,17 @@ public class ProjectReportService
                 Array.Empty<string>());
         }
 
+        if (string.IsNullOrWhiteSpace(project.Currency) || !Currencies.IsSupported(project.Currency))
+        {
+            return new ProjectReportReadinessDto(
+                false,
+                "Оберіть валюту проєкту для акту (і збережіть курси з Говерли за потреби).",
+                Array.Empty<string>());
+        }
+
         var blockingAllocation = new List<string>();
         var blockingSellPrice = new List<string>();
+        var blockingCurrency = new List<string>();
 
         foreach (var item in project.ProjectItems.OrderBy(i => i.Id))
         {
@@ -193,6 +240,10 @@ public class ProjectReportService
                 .Any(a => a.Quantity > 0 && a.WarehouseStockLot?.UnitSellPrice is null) == true;
             if (missingSell)
                 blockingSellPrice.Add(name);
+
+            if (string.IsNullOrWhiteSpace(item.WarehouseItem?.Currency)
+                || !Currencies.IsSupported(item.WarehouseItem.Currency))
+                blockingCurrency.Add(name);
         }
 
         if (blockingAllocation.Count > 0)
@@ -211,10 +262,18 @@ public class ProjectReportService
                 blockingSellPrice);
         }
 
+        if (blockingCurrency.Count > 0)
+        {
+            return new ProjectReportReadinessDto(
+                false,
+                "Не для всіх матеріалів складу вказано валюту. Вкажіть валюту в картці складу.",
+                blockingCurrency);
+        }
+
         return new ProjectReportReadinessDto(true, null, Array.Empty<string>());
     }
 
-    private static IReadOnlyList<ReportLine> BuildLines(Project project)
+    private static IReadOnlyList<ReportLine> BuildLines(Project project, string projectCurrency)
     {
         var lines = new List<ReportLine>();
 
@@ -230,16 +289,63 @@ public class ProjectReportService
             var unitPrice = qty > 0 ? Math.Round(total / qty, 2, MidpointRounding.AwayFromZero) : 0m;
             var unit = item.WarehouseItem?.Unit ?? string.Empty;
             var name = item.WarehouseItem?.Name ?? item.RequestedName ?? $"#{item.Id}";
+            var currency = Currencies.Normalize(item.WarehouseItem!.Currency!);
 
-            lines.Add(new ReportLine(name, unitPrice, qty, unit, total));
+            lines.Add(new ReportLine(name, unitPrice, qty, unit, total, currency));
         }
 
         foreach (var expense in project.ProjectExpenses.OrderBy(e => e.Id))
         {
-            lines.Add(new ReportLine(expense.Category, expense.Amount, 1, string.Empty, expense.Amount));
+            // Manual expenses are treated as already denominated in the project currency.
+            lines.Add(new ReportLine(
+                expense.Category,
+                expense.Amount,
+                1,
+                string.Empty,
+                expense.Amount,
+                projectCurrency));
         }
 
         return lines;
+    }
+
+    private static ReportEquivalent BuildEquivalent(
+        IReadOnlyList<ReportLine> lines,
+        string projectCurrency,
+        IReadOnlyDictionary<string, decimal> rates,
+        ICollection<ProjectExchangeRate> rateRows)
+    {
+        var total = 0m;
+        foreach (var line in lines)
+        {
+            total += ProjectCurrencyService.ConvertToProjectCurrency(
+                line.Total,
+                line.Currency,
+                projectCurrency,
+                rates);
+        }
+
+        var usedFrom = lines
+            .Select(l => Currencies.Normalize(l.Currency))
+            .Where(c => !string.Equals(c, projectCurrency, StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var rateLines = rateRows
+            .Where(r => usedFrom.Contains(Currencies.Normalize(r.FromCurrency)))
+            .OrderBy(r => r.FromCurrency)
+            .Select(r => new ReportRateLine(
+                Currencies.Normalize(r.FromCurrency),
+                projectCurrency,
+                r.Rate,
+                r.RateDate))
+            .ToList();
+
+        var same = lines.Count == 0
+            || lines.All(l =>
+                string.Equals(l.Currency, projectCurrency, StringComparison.OrdinalIgnoreCase));
+
+        return new ReportEquivalent(projectCurrency, total, rateLines, same);
     }
 
     private string? ResolveLogoPath()
@@ -269,14 +375,6 @@ public class ProjectReportService
         return list.Count > 0 ? list : DefaultSellerLines;
     }
 
-    private static string ResolveCurrencySymbol(string? currency) =>
-        (currency ?? "USD").ToUpperInvariant() switch
-        {
-            "UAH" => "грн",
-            "EUR" => "€",
-            _ => "$"
-        };
-
     private static byte[] BuildPdf(
         Project project,
         IReadOnlyList<ReportLine> lines,
@@ -284,13 +382,17 @@ public class ProjectReportService
         string? logoPath,
         string companyTitle,
         IReadOnlyList<string> sellerLines,
-        string currencySymbol)
+        ReportEquivalent equivalent)
     {
         QuestPDF.Settings.License = LicenseType.Community;
 
         var brand = Color.FromHex(BrandOrange);
         var sectionBg = Colors.Grey.Lighten3;
-        var grandTotal = lines.Sum(l => l.Total);
+        var lineCurrencies = lines
+            .Select(l => Currencies.Normalize(l.Currency))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var singleLineCurrency = lineCurrencies.Count == 1 ? lineCurrencies[0] : null;
         var commissionDate = ResolveCommissionDate(project, generatedAt);
         var warrantyEnd = commissionDate.AddYears(1);
 
@@ -389,9 +491,9 @@ public class ProjectReportService
                         {
                             header.Cell().Element(HeaderCell).AlignCenter().Text("№").Bold();
                             header.Cell().Element(HeaderCell).Text("Найменування").Bold();
-                            header.Cell().Element(HeaderCell).AlignCenter().Text($"Ціна | {currencySymbol}").Bold();
+                            header.Cell().Element(HeaderCell).AlignCenter().Text("Ціна").Bold();
                             header.Cell().Element(HeaderCell).AlignCenter().Text("К-сть.").Bold();
-                            header.Cell().Element(HeaderCell).AlignCenter().Text($"Сума | {currencySymbol}").Bold();
+                            header.Cell().Element(HeaderCell).AlignCenter().Text("Сума").Bold();
 
                             IContainer HeaderCell(IContainer c) => c
                                 .Border(0.6f)
@@ -405,11 +507,12 @@ public class ProjectReportService
                         var index = 1;
                         foreach (var line in lines)
                         {
+                            var lineSymbol = Currencies.Symbol(line.Currency);
                             table.Cell().Element(BodyCell).AlignCenter().Text(index.ToString(Uk));
                             table.Cell().Element(BodyCell).Text(line.Name);
-                            table.Cell().Element(BodyCell).AlignCenter().Text(FormatMoney(line.UnitPrice, currencySymbol));
+                            table.Cell().Element(BodyCell).AlignCenter().Text(FormatMoney(line.UnitPrice, lineSymbol));
                             table.Cell().Element(BodyCell).AlignCenter().Text(FormatQty(line.Quantity, line.Unit));
-                            table.Cell().Element(BodyCell).AlignCenter().Text(FormatMoney(line.Total, currencySymbol));
+                            table.Cell().Element(BodyCell).AlignCenter().Text(FormatMoney(line.Total, lineSymbol));
                             index++;
                         }
 
@@ -453,14 +556,33 @@ public class ProjectReportService
                             columns.RelativeColumn(1.4f);
                         });
 
-                        table.Cell().Element(SummaryLabelCell)
-                            .Text("Загальна вартість обладнання та робіт")
-                            .FontSize(8);
-                        table.Cell().Element(SummaryValueCell)
-                            .AlignRight()
-                            .Text(FormatMoney(grandTotal, currencySymbol))
-                            .FontSize(9)
-                            .Bold();
+                        if (singleLineCurrency is not null)
+                        {
+                            var nativeTotal = lines.Sum(l => l.Total);
+                            table.Cell().Element(SummaryLabelCell)
+                                .Text("Загальна вартість обладнання та робіт")
+                                .FontSize(8);
+                            table.Cell().Element(SummaryValueCell)
+                                .AlignRight()
+                                .Text(FormatMoney(nativeTotal, Currencies.Symbol(singleLineCurrency)))
+                                .FontSize(9)
+                                .Bold();
+                        }
+
+                        if (!equivalent.IsSameAsLineCurrencies || singleLineCurrency is null)
+                        {
+                            table.Cell().Element(SummaryLabelCell)
+                                .Text($"Еквівалент у {Currencies.DisplayNameUk(equivalent.ProjectCurrency)}")
+                                .FontSize(8)
+                                .Bold();
+                            table.Cell().Element(SummaryValueCell)
+                                .AlignRight()
+                                .Text(FormatMoney(
+                                    equivalent.TotalInProjectCurrency,
+                                    Currencies.Symbol(equivalent.ProjectCurrency)))
+                                .FontSize(9)
+                                .Bold();
+                        }
 
                         static IContainer SummaryLabelCell(IContainer c) => c
                             .Border(0.6f)
@@ -474,6 +596,29 @@ public class ProjectReportService
                             .PaddingVertical(5)
                             .PaddingHorizontal(6);
                     });
+
+                    if (equivalent.Rates.Count > 0)
+                    {
+                        col.Item().PaddingTop(6).Column(ratesCol =>
+                        {
+                            ratesCol.Item().Text(text =>
+                            {
+                                text.DefaultTextStyle(x => x.FontSize(8).Bold());
+                                text.Span("Курси валют (продаж, ");
+                                text.Span("Говерла")
+                                    .FontColor(Colors.Blue.Medium)
+                                    .Underline()
+                                    .Hyperlink(GoverlaUrl);
+                                text.Span("):");
+                            });
+                            foreach (var rate in equivalent.Rates)
+                            {
+                                ratesCol.Item().PaddingTop(2)
+                                    .Text(FormatRateLine(rate))
+                                    .FontSize(8);
+                            }
+                        });
+                    }
 
                     // 5. Acceptance
                     col.Item().PaddingTop(10)
@@ -510,8 +655,17 @@ public class ProjectReportService
 
     private static string FormatMoney(decimal value, string symbol)
     {
-        var formatted = value.ToString("0.##", Uk);
+        var formatted = value.ToString("#,##0.00", Uk);
         return symbol == "$" ? $"{formatted}$" : $"{formatted} {symbol}";
+    }
+
+    private static string FormatRateLine(ReportRateLine rate)
+    {
+        var rateText = rate.Rate.ToString("#,##0.####", Uk);
+        var localDate = rate.RateDate.Kind == DateTimeKind.Utc
+            ? rate.RateDate.ToLocalTime()
+            : rate.RateDate;
+        return $"• 1 {rate.FromCurrency} = {rateText} {rate.ToCurrency}  ·  станом на {localDate:dd.MM.yyyy}";
     }
 
     private static string FormatQty(decimal quantity, string unit)
@@ -560,5 +714,18 @@ public class ProjectReportService
         decimal UnitPrice,
         decimal Quantity,
         string Unit,
-        decimal Total);
+        decimal Total,
+        string Currency);
+
+    private sealed record ReportRateLine(
+        string FromCurrency,
+        string ToCurrency,
+        decimal Rate,
+        DateTime RateDate);
+
+    private sealed record ReportEquivalent(
+        string ProjectCurrency,
+        decimal TotalInProjectCurrency,
+        IReadOnlyList<ReportRateLine> Rates,
+        bool IsSameAsLineCurrencies);
 }

@@ -1,6 +1,7 @@
 export type ProjectStatus = 'Awaiting' | 'InProgress' | 'Completed'
 export type WorkerType = 'Assembler' | 'Installer'
 export type AppRole = 'Admin' | 'Worker'
+export type InventoryCurrency = 'USD' | 'UAH' | 'EUR'
 
 export interface CurrentUser {
   userId: string
@@ -86,6 +87,16 @@ export interface ProjectItem {
   costFromStock?: number | null
   /** Sum of quantity × unitSellPrice when all lots have sell price. */
   sellFromStock?: number | null
+  /** Warehouse item currency. */
+  currency?: InventoryCurrency | string | null
+}
+
+export interface ProjectExchangeRate {
+  fromCurrency: string
+  rate: number
+  rateDate: string
+  fetchedAt: string
+  source: string
 }
 
 export interface ProjectWorker {
@@ -134,6 +145,9 @@ export interface ProjectDetail {
   endDate?: string | null
   createdAt: string
   updatedAt: string
+  /** Report equivalent currency. Required before generating akt. */
+  currency?: InventoryCurrency | string | null
+  exchangeRates: ProjectExchangeRate[]
   customData: CustomData[]
   items: ProjectItem[]
   workers: ProjectWorker[]
@@ -152,6 +166,8 @@ export interface WarehouseItemList {
   supplier?: string | null
   notes?: string | null
   lowStockThreshold?: number | null
+  /** USD / UAH / EUR. Null for legacy items until set. */
+  currency?: InventoryCurrency | string | null
   isLowStock: boolean
   usedInProjectsCount: number
   quantityToOrder: number
@@ -197,6 +213,8 @@ export interface WarehouseItemDetail {
   supplier?: string | null
   notes?: string | null
   lowStockThreshold?: number | null
+  /** USD / UAH / EUR. Null for legacy items until set. */
+  currency?: InventoryCurrency | string | null
   isLowStock: boolean
   lots: WarehouseStockLot[]
   projects: WarehouseItemProjectUsage[]

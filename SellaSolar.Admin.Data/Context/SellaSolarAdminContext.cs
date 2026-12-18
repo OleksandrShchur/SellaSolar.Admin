@@ -20,6 +20,8 @@ public partial class SellaSolarAdminContext : DbContext
 
     public virtual DbSet<ProjectExpense> ProjectExpenses { get; set; }
 
+    public virtual DbSet<ProjectExchangeRate> ProjectExchangeRates { get; set; }
+
     public virtual DbSet<ProjectItem> ProjectItems { get; set; }
 
     public virtual DbSet<ProjectItemLotAllocation> ProjectItemLotAllocations { get; set; }
@@ -54,6 +56,16 @@ public partial class SellaSolarAdminContext : DbContext
         {
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_Projects_CreatedAt");
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_Projects_UpdatedAt");
+        });
+
+        modelBuilder.Entity<ProjectExchangeRate>(entity =>
+        {
+            entity.Property(e => e.FetchedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_ProjectExchangeRates_FetchedAt");
+            entity.Property(e => e.Source).HasDefaultValue("Goverla", "DF_ProjectExchangeRates_Source");
+
+            entity.HasOne(d => d.Project).WithMany(p => p.ProjectExchangeRates)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_ProjectExchangeRates_Projects");
         });
 
         modelBuilder.Entity<ProjectCustomDatum>(entity =>

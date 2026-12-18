@@ -150,6 +150,12 @@ export const projectsApi = {
   reportReadiness: (id: number) =>
     apiGet<ProjectReportReadiness>(`/api/projects/${id}/report/readiness`),
   generateReport: (id: number) => apiGetBlob(`/api/projects/${id}/report`),
+  updateCurrency: (id: number, currency: string | null) =>
+    apiSend<ProjectDetail>(`/api/projects/${id}/currency`, 'PUT', { currency }),
+  refreshExchangeRates: (id: number, forceRefresh = true) =>
+    apiSend<ProjectDetail>(`/api/projects/${id}/exchange-rates/refresh`, 'POST', {
+      forceRefresh,
+    }),
 }
 
 export const warehouseApi = {
@@ -168,10 +174,11 @@ export const warehouseApi = {
       })}`,
     ),
   purchaseRequests: () => apiGet<NonCatalogPurchaseRequest[]>('/api/warehouse-items/purchase-requests'),
-  addPurchaseRequestToCatalog: (projectItemId: number) =>
+  addPurchaseRequestToCatalog: (projectItemId: number, body: { currency: string }) =>
     apiSend<WarehouseItemDetail>(
       `/api/warehouse-items/purchase-requests/${projectItemId}/add-to-catalog`,
       'POST',
+      body,
     ),
   categories: () => apiGet<string[]>('/api/warehouse-items/categories'),
   get: (id: number) => apiGet<WarehouseItemDetail>(`/api/warehouse-items/${id}`),

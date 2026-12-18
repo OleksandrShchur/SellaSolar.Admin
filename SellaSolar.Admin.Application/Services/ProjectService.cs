@@ -201,6 +201,7 @@ public class ProjectService
             .Include(p => p.ProjectWorkers)
             .Include(p => p.ProjectPhotos)
             .Include(p => p.ProjectExpenses)
+            .Include(p => p.ProjectExchangeRates)
             .FirstOrDefaultAsync(p => p.Id == id, ct);
 
         return project is null ? null : await MapDetailAsync(project, ct);
@@ -591,6 +592,8 @@ public class ProjectService
             project.EndDate,
             project.CreatedAt,
             project.UpdatedAt,
+            project.Currency,
+            Array.Empty<ProjectExchangeRateDto>(),
             project.ProjectCustomData
                 .OrderBy(c => c.Key)
                 .Select(c => new CustomDataDto(c.Key, c.Value))
@@ -631,7 +634,8 @@ public class ProjectService
             isNonCatalog,
             Allocations: Array.Empty<ProjectItemLotAllocationDto>(),
             CostFromStock: null,
-            SellFromStock: null);
+            SellFromStock: null,
+            Currency: isNonCatalog ? null : i.WarehouseItem!.Currency);
     }
 
     private async Task<ProjectDetailDto> MapDetailAsync(Project project, CancellationToken ct)
@@ -683,6 +687,16 @@ public class ProjectService
             project.EndDate,
             project.CreatedAt,
             project.UpdatedAt,
+            project.Currency,
+            project.ProjectExchangeRates
+                .OrderBy(r => r.FromCurrency)
+                .Select(r => new ProjectExchangeRateDto(
+                    r.FromCurrency,
+                    r.Rate,
+                    r.RateDate,
+                    r.FetchedAt,
+                    r.Source))
+                .ToList(),
             project.ProjectCustomData
                 .OrderBy(c => c.Key)
                 .Select(c => new CustomDataDto(c.Key, c.Value))

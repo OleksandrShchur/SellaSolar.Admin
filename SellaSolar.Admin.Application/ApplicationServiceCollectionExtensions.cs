@@ -7,6 +7,11 @@ public static class ApplicationServiceCollectionExtensions
 {
     public static IServiceCollection AddSellaSolarApplication(this IServiceCollection services)
     {
+        services.AddHttpClient<GoverlaExchangeRateClient>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(20);
+        });
+        services.AddScoped<ProjectCurrencyService>();
         services.AddScoped<ProjectMaterialsService>();
         services.AddScoped<ProjectService>();
         services.AddScoped<ProjectReportService>();

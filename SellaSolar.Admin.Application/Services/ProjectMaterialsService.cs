@@ -49,6 +49,7 @@ public class ProjectMaterialsService
             request.RequestedName!.Trim(),
             request.RequestedCategory!.Trim(),
             request.RequestedUnit!.Trim(),
+            request.Currency,
             ct);
         return await AddCatalogItemAsync(project, warehouseItem.Id, request.QuantityNeeded, ct);
     }
@@ -57,7 +58,10 @@ public class ProjectMaterialsService
     /// Links a legacy non-catalog project line to a catalog item (find-or-create by name).
     /// Also promotes other open non-catalog lines with the same name when safe.
     /// </summary>
-    public async Task<int> PromoteNonCatalogToCatalogAsync(int projectItemId, CancellationToken ct = default)
+    public async Task<int> PromoteNonCatalogToCatalogAsync(
+        int projectItemId,
+        string? currency,
+        CancellationToken ct = default)
     {
         var item = await _db.ProjectItems
             .Include(pi => pi.Project)
@@ -76,7 +80,7 @@ public class ProjectMaterialsService
         var category = item.RequestedCategory.Trim();
         var unit = item.RequestedUnit.Trim();
 
-        var warehouseItem = await FindOrCreateWarehouseItemAsync(name, category, unit, ct);
+        var warehouseItem = await FindOrCreateWarehouseItemAsync(name, category, unit, currency, ct);
 
         await LinkNonCatalogToWarehouseAsync(item, warehouseItem, ct);
 
@@ -544,6 +548,7 @@ public class ProjectMaterialsService
         string name,
         string category,
         string unit,
+        string? currency,
         CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(name))
@@ -558,6 +563,7 @@ public class ProjectMaterialsService
         if (existing is not null)
             return existing;
 
+        var normalizedCurrency = WarehouseService.RequireCurrency(currency);
         var entity = new WarehouseItem
         {
             Name = name,
@@ -567,7 +573,8 @@ public class ProjectMaterialsService
             Price = null,
             Supplier = null,
             Notes = null,
-            LowStockThreshold = null
+            LowStockThreshold = null,
+            Currency = normalizedCurrency
         };
         _db.WarehouseItems.Add(entity);
         await _db.SaveChangesAsync(ct);
@@ -831,7 +838,8 @@ public class ProjectMaterialsService
             IsNonCatalog: false,
             allocationDtos,
             costFromStock,
-            sellFromStock);
+            sellFromStock,
+            warehouseItem.Currency);
     }
 
     /// <summary>
@@ -898,7 +906,8 @@ public class ProjectMaterialsService
             IsNonCatalog: false,
             allocationDtos,
             costFromStock,
-            sellFromStock);
+            sellFromStock,
+            warehouseItem.Currency);
     }
 
     internal static ProjectItemDto MapNonCatalog(ProjectItem entity) =>
@@ -917,5 +926,6 @@ public class ProjectMaterialsService
             IsNonCatalog: true,
             Allocations: Array.Empty<ProjectItemLotAllocationDto>(),
             CostFromStock: null,
-            SellFromStock: null);
+            SellFromStock: null,
+            Currency: null);
 }
