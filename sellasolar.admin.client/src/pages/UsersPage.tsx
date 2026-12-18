@@ -60,6 +60,8 @@ import { CardListSkeleton } from '../components/PageSkeletons'
 import RowActionsMenu, { type RowActionItem } from '../components/RowActionsMenu'
 import { RoleChip, UserStatusChip, workerTypeDisplay } from '../components/StatusChips'
 import { surfaceSx, panelPad, dataGridSx } from '../components/DetailPanel'
+import { AnimatePresence, AnimatedList, AnimatedListItem } from '../motion/AnimatedList'
+import SpotlightSurface from '../motion/SpotlightSurface'
 
 type RoleFilter = '' | 'Admin' | 'Worker'
 type StatusFilter = 'active' | 'blocked' | 'inactive'
@@ -615,32 +617,43 @@ export default function UsersPage() {
         loading ? (
           <CardListSkeleton lines={0} />
         ) : (
-          <Stack spacing={1.5}>
-            {rows.length === 0 && (
-              <Typography color="text.secondary">Співробітників не знайдено</Typography>
-            )}
-            {rows.map((row) => (
-              <Card key={row.id} variant="outlined" sx={{ '&:hover': { boxShadow: 1 }, position: 'relative' }}>
-                <Box sx={{ position: 'absolute', top: 8, right: 8, zIndex: 1 }}>
-                  <RowActionsMenu items={rowActions(row)} />
-                </Box>
-                <CardActionArea onClick={() => navigate(`/users/${row.id}`)}>
-                  <CardContent sx={{ '&:last-child': { pb: 2 }, pr: 6 }}>
-                    <Typography fontWeight={700} noWrap>
-                      {row.fullName}
-                    </Typography>
-                    <Stack direction="row" spacing={1} mt={1.25} flexWrap="wrap" useFlexGap>
-                      <RoleChip role={row.role} />
-                      {workerTypeDisplay(row) !== '—' && row.role !== 'Admin' && (
-                        <Chip size="small" variant="outlined" label={workerTypeDisplay(row)} />
-                      )}
-                      <UserStatusChip user={row} />
-                    </Stack>
-                  </CardContent>
-                </CardActionArea>
-              </Card>
-            ))}
-          </Stack>
+          <AnimatedList>
+            <Stack spacing={1.5}>
+              {rows.length === 0 && (
+                <Typography color="text.secondary">Співробітників не знайдено</Typography>
+              )}
+              <AnimatePresence initial={false} mode="popLayout">
+                {rows.map((row) => (
+                  <AnimatedListItem key={row.id} id={row.id}>
+                    <SpotlightSurface radius={200} intensity={0.1} sx={{ borderRadius: 2 }}>
+                      <Card
+                        variant="outlined"
+                        sx={{ '&:hover': { boxShadow: 1 }, position: 'relative', bgcolor: 'transparent' }}
+                      >
+                        <Box sx={{ position: 'absolute', top: 8, right: 8, zIndex: 1 }}>
+                          <RowActionsMenu items={rowActions(row)} />
+                        </Box>
+                        <CardActionArea onClick={() => navigate(`/users/${row.id}`)}>
+                          <CardContent sx={{ '&:last-child': { pb: 2 }, pr: 6 }}>
+                            <Typography fontWeight={700} noWrap>
+                              {row.fullName}
+                            </Typography>
+                            <Stack direction="row" spacing={1} mt={1.25} flexWrap="wrap" useFlexGap>
+                              <RoleChip role={row.role} />
+                              {workerTypeDisplay(row) !== '—' && row.role !== 'Admin' && (
+                                <Chip size="small" variant="outlined" label={workerTypeDisplay(row)} />
+                              )}
+                              <UserStatusChip user={row} />
+                            </Stack>
+                          </CardContent>
+                        </CardActionArea>
+                      </Card>
+                    </SpotlightSurface>
+                  </AnimatedListItem>
+                ))}
+              </AnimatePresence>
+            </Stack>
+          </AnimatedList>
         )
       ) : (
         <Box

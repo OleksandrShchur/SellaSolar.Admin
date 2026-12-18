@@ -27,8 +27,12 @@ import AssignmentIndIcon from '@mui/icons-material/AssignmentInd'
 import AccountCircleIcon from '@mui/icons-material/AccountCircle'
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined'
 import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined'
+import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined'
 import { useAuth } from '../auth/AuthContext'
+import { useSettings } from '../settings/SettingsContext'
 import ChangePasswordDialog from '../components/ChangePasswordDialog'
+import MorphIcon from '../motion/MorphIcon'
+import PageTransition from '../motion/PageTransition'
 import { formatPhone } from '../utils/labels'
 import { bottomNavClearance } from './bottomNav'
 import MobileBottomNav from './MobileBottomNav'
@@ -41,11 +45,13 @@ function sectionTitle(pathname: string): string {
   if (pathname.startsWith('/my-jobs')) return 'Мої завдання'
   if (pathname.startsWith('/warehouse')) return 'Склад'
   if (pathname.startsWith('/projects')) return 'Проекти'
+  if (pathname.startsWith('/settings')) return 'Налаштування'
   return 'Внутрішня CRM'
 }
 
 export default function AppLayout() {
   const { user, logout, hasRole } = useAuth()
+  const { logoUrl, companyName } = useSettings()
   const navigate = useNavigate()
   const theme = useTheme()
   const isMobile = useMediaQuery(theme.breakpoints.down('md'))
@@ -67,6 +73,9 @@ export default function AppLayout() {
         { to: '/projects', label: 'Проекти', icon: <FolderSpecialIcon /> },
         { to: '/warehouse', label: 'Склад', icon: <WarehouseIcon /> },
       )
+      if (hasRole('Admin')) {
+        items.push({ to: '/settings', label: 'Налаштування', icon: <SettingsOutlinedIcon /> })
+      }
     }
     return items
   }, [hasRole])
@@ -93,15 +102,33 @@ export default function AppLayout() {
         justifyContent: desktopCollapsed ? 'center' : 'flex-start',
       }}
     >
-      <Box
-        component="img"
-        src="/sella-solar-sticker.png"
-        alt="Sella Solar"
-        sx={{ height: 38, width: 'auto', flexShrink: 0, display: 'block' }}
-      />
-      {!desktopCollapsed && (
-        <Typography variant="caption" color="text.secondary" noWrap>
-          Sella Solar
+      {logoUrl ? (
+        <>
+          <Box
+            component="img"
+            src={logoUrl}
+            alt={companyName || 'Sella Solar'}
+            sx={{ height: 38, width: 'auto', maxWidth: 160, objectFit: 'contain', flexShrink: 0, display: 'block' }}
+          />
+          {!desktopCollapsed && (
+            <Typography variant="caption" color="text.secondary" noWrap>
+              {companyName || 'Sella Solar'}
+            </Typography>
+          )}
+        </>
+      ) : (
+        <Typography
+          variant="subtitle1"
+          fontWeight={800}
+          color="primary.main"
+          sx={{
+            fontFamily: '"Sora", system-ui, sans-serif',
+            letterSpacing: '0.02em',
+            lineHeight: 1.2,
+          }}
+          noWrap
+        >
+          {desktopCollapsed ? (companyName || 'Sella Solar').charAt(0) : (companyName || 'Sella Solar')}
         </Typography>
       )}
     </Toolbar>
@@ -182,11 +209,11 @@ export default function AppLayout() {
             px: { xs: 1.5, sm: 2 },
           }}
         >
-          {isMobile && (
+          {isMobile && logoUrl && (
             <Box
               component="img"
-              src="/sella-solar-sticker.png"
-              alt="Sella Solar"
+              src={logoUrl}
+              alt={companyName || 'Sella Solar'}
               sx={{ height: 36, width: 'auto', flexShrink: 0, display: 'block' }}
             />
           )}
@@ -241,6 +268,22 @@ export default function AppLayout() {
               </Typography>
             </Box>
             <Divider sx={{ my: 0.5 }} />
+            {hasRole('Admin') && (
+              <MenuItem
+                component={RouterLink}
+                to="/settings"
+                onClick={() => setAccountAnchor(null)}
+                sx={{ py: 1.1, mx: 0.5, borderRadius: 1.5 }}
+              >
+                <ListItemIcon sx={{ minWidth: 36, color: 'text.secondary' }}>
+                  <SettingsOutlinedIcon fontSize="small" />
+                </ListItemIcon>
+                <ListItemText
+                  primary="Налаштування"
+                  primaryTypographyProps={{ fontSize: '0.875rem', fontWeight: 500 }}
+                />
+              </MenuItem>
+            )}
             <MenuItem
               onClick={() => {
                 setAccountAnchor(null)
@@ -325,7 +368,9 @@ export default function AppLayout() {
                       borderRadius: 2,
                     }}
                   >
-                    {desktopCollapsed ? <ChevronRightIcon /> : <ChevronLeftIcon />}
+                    <MorphIcon stateKey={desktopCollapsed ? 'expand' : 'collapse'} size={24}>
+                      {desktopCollapsed ? <ChevronRightIcon /> : <ChevronLeftIcon />}
+                    </MorphIcon>
                   </IconButton>
                 </Tooltip>
               </Box>
@@ -356,7 +401,9 @@ export default function AppLayout() {
           }),
         }}
       >
-        <Outlet />
+        <PageTransition navOrder={navItems.map((item) => item.to)}>
+          <Outlet />
+        </PageTransition>
       </Box>
 
       {isMobile && <MobileBottomNav navItems={navItems} activeIndex={activeIndex} />}

@@ -1,6 +1,7 @@
-import { apiGet, apiGetBlob, apiSend, apiUpload, type UploadProgress } from './client'
+import { apiGet, apiGetBlob, apiPostBlob, apiSend, apiUpload, type UploadProgress } from './client'
 import type {
   AppRole,
+  AppSettings,
   AssignedProjectListItem,
   CurrentUser,
   NonCatalogPurchaseRequest,
@@ -12,6 +13,7 @@ import type {
   ProjectReportReadiness,
   ProjectStatus,
   ProjectWorker,
+  UpdateAppSettingsRequest,
   WarehouseItemDetail,
   WarehouseItemList,
   WarehouseStockLot,
@@ -195,4 +197,14 @@ export const warehouseApi = {
   remove: (id: number) => apiSend<void>(`/api/warehouse-items/${id}`, 'DELETE'),
   removeLot: (id: number, lotId: number) =>
     apiSend<WarehouseItemDetail>(`/api/warehouse-items/${id}/lots/${lotId}`, 'DELETE'),
+}
+
+export const settingsApi = {
+  get: () => apiGet<AppSettings>('/api/settings'),
+  update: (body: UpdateAppSettingsRequest) =>
+    apiSend<AppSettings>('/api/settings', 'PUT', body) as Promise<AppSettings>,
+  sampleReport: (body?: UpdateAppSettingsRequest) =>
+    body
+      ? apiPostBlob('/api/settings/sample-report', body)
+      : apiGetBlob('/api/settings/sample-report'),
 }

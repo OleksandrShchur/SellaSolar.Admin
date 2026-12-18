@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { motion } from 'framer-motion'
 import {
   Alert,
   Box,
@@ -79,6 +80,7 @@ import PhotoUploadDialog from '../components/PhotoUploadDialog'
 import RowActionsMenu, { type RowActionItem } from '../components/RowActionsMenu'
 import ScrollableTabs from '../components/ScrollableTabs'
 import { ProjectStatusChip } from '../components/StatusChips'
+import { springLayout } from '../motion/springs'
 
 const PdfPreview = lazy(() => import('../components/PdfPreview'))
 
@@ -91,12 +93,37 @@ type PendingDelete =
 interface TabPanelProps {
   value: number
   index: number
+  direction: number
   children: React.ReactNode
 }
 
-function TabPanel({ value, index, children }: TabPanelProps) {
+function TabPanel({ value, index, direction, children }: TabPanelProps) {
   if (value !== index) return null
-  return <Box>{children}</Box>
+  return (
+    <MotionTabPanel direction={direction}>
+      {children}
+    </MotionTabPanel>
+  )
+}
+
+function MotionTabPanel({
+  direction,
+  children,
+}: {
+  direction: number
+  children: React.ReactNode
+}) {
+  return (
+    <Box
+      component={motion.div}
+      initial={{ opacity: 0, x: direction * 24 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={springLayout}
+      sx={{ width: '100%' }}
+    >
+      {children}
+    </Box>
+  )
 }
 
 /** Split unallocated qty into free-stock-to-allocate vs purchase shortfall (matches warehouse «Замовити»). */
@@ -134,6 +161,13 @@ export default function ProjectDetailPage() {
 
   const [project, setProject] = useState<ProjectDetail | null>(null)
   const tab = tabIndexFromParam(searchParams.get('tab'), projectTabs)
+  const prevTabRef = useRef(tab)
+  const tabDirectionRef = useRef(1)
+  if (tab !== prevTabRef.current) {
+    tabDirectionRef.current = tab > prevTabRef.current ? 1 : -1
+    prevTabRef.current = tab
+  }
+  const tabDirection = tabDirectionRef.current
   const setTab = (index: number) => {
     setSearchParams(
       (prev) => {
@@ -888,7 +922,7 @@ export default function ProjectDetailPage() {
         <Box sx={{ borderBottom: '1px solid', borderColor: 'divider' }} />
 
         <Box sx={{ p: panelPad }}>
-          <TabPanel value={tab} index={0}>
+          <TabPanel value={tab} index={0} direction={tabDirection}>
             <Stack spacing={3}>
               <DetailFieldGrid columns={{ xs: 1, sm: 2 }}>
                 <DetailField fullWidth label="Адреса" value={project.address || '—'} />
@@ -944,7 +978,7 @@ export default function ProjectDetailPage() {
             </Stack>
           </TabPanel>
 
-          <TabPanel value={tab} index={1}>
+          <TabPanel value={tab} index={1} direction={tabDirection}>
             <Stack direction="row" justifyContent="space-between" mb={2} alignItems="center" gap={1}>
               <Typography variant="subtitle1" fontWeight={800} sx={{ letterSpacing: '-0.01em' }}>
                 Матеріали проекту
@@ -1156,7 +1190,7 @@ export default function ProjectDetailPage() {
           </TabPanel>
 
           {canManageProject && (
-            <TabPanel value={tab} index={2}>
+            <TabPanel value={tab} index={2} direction={tabDirection}>
               <Stack spacing={2.5}>
                 <DetailFieldGrid columns={{ xs: 1, sm: 2, md: 5 }}>
                   <DetailField
@@ -1291,7 +1325,7 @@ export default function ProjectDetailPage() {
           )}
 
           {canManageProject && (
-            <TabPanel value={tab} index={3}>
+            <TabPanel value={tab} index={3} direction={tabDirection}>
               <Stack direction="row" justifyContent="space-between" mb={2} alignItems="center" gap={1}>
                 <Typography variant="subtitle1" fontWeight={800} sx={{ letterSpacing: '-0.01em' }}>
                   Призначені працівники
@@ -1371,7 +1405,7 @@ export default function ProjectDetailPage() {
             </TabPanel>
           )}
 
-          <TabPanel value={tab} index={canManageProject ? 4 : 2}>
+          <TabPanel value={tab} index={canManageProject ? 4 : 2} direction={tabDirection}>
             {canManageProject && (
               <Stack spacing={2} mb={2} alignItems="flex-end">
                 <Button variant="outlined" color="primary" component="label">
@@ -2140,7 +2174,7 @@ export default function ProjectDetailPage() {
         open={Boolean(shareError)}
         autoHideDuration={4000}
         onClose={() => setShareError(null)}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
       >
         <Alert severity="error" onClose={() => setShareError(null)} variant="filled">
           {shareError}

@@ -13,6 +13,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<WarehouseService>();
         services.AddScoped<AuthService>();
         services.AddScoped<UserManagementService>();
+        services.AddScoped<AppSettingsService>();
         return services;
     }
 }

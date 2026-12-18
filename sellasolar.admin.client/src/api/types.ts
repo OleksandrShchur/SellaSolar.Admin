@@ -214,3 +214,30 @@ export interface NonCatalogPurchaseRequest {
   /** Set when already linked to catalog (may still have qty 0). */
   warehouseItemId?: number | null
 }
+
+export interface AppSettings {
+  companyName: string
+  sellerName: string
+  bankName: string
+  iban: string
+  edrpou: string
+  mfo: string
+  phone: string
+  address: string
+  email: string
+  currency: 'USD' | 'UAH' | 'EUR' | string
+  updatedAt: string
+}
+
+export interface UpdateAppSettingsRequest {
+  companyName: string
+  sellerName: string
+  bankName: string
+  iban: string
+  edrpou: string
+  mfo: string
+  phone: string
+  address: string
+  email: string
+  currency: string
+}

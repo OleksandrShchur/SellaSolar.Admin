@@ -50,6 +50,9 @@ import CustomDataEditor, {
 } from '../components/CustomDataEditor'
 import { surfaceSx, panelPad, dataGridSx } from '../components/DetailPanel'
 import { CardListSkeleton } from '../components/PageSkeletons'
+import { AnimatePresence, AnimatedList, AnimatedListItem } from '../motion/AnimatedList'
+import AnimatedNumber from '../motion/AnimatedNumber'
+import SpotlightSurface from '../motion/SpotlightSurface'
 
 type StatusFilter = '' | ProjectStatus
 
@@ -148,6 +151,11 @@ export default function ProjectsPage() {
       field: 'assignedWorkerCount',
       headerName: 'Працівники',
       width: 120,
+      renderCell: (params) => (
+        <Box sx={{ display: 'flex', alignItems: 'center', height: '100%', width: '100%', justifyContent: 'center' }}>
+          <AnimatedNumber value={Number(params.value) || 0} />
+        </Box>
+      ),
       align: 'center',
       headerAlign: 'center',
     },
@@ -339,36 +347,48 @@ export default function ProjectsPage() {
         loading ? (
           <CardListSkeleton />
         ) : (
-          <Stack spacing={1.5}>
-            {rows.length === 0 && (
-              <Typography color="text.secondary">Проектів не знайдено</Typography>
-            )}
-            {rows.map((row) => (
-              <Card key={row.id} variant="outlined" sx={{ '&:hover': { boxShadow: 1 } }}>
-                <CardActionArea onClick={() => navigate(`/projects/${row.id}`)}>
-                  <CardContent sx={{ '&:last-child': { pb: 2 } }}>
-                    <Typography fontWeight={700} noWrap>
-                      {row.name}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" noWrap mt={0.5}>
-                      {row.address}
-                    </Typography>
-                    <Stack direction="row" spacing={1} mt={1.25} flexWrap="wrap" useFlexGap>
-                      {statusChip(row.status)}
-                      {row.hasPurchaseNeeds && (
-                        <Chip size="small" color="warning" label="Потрібно закупіти" />
-                      )}
-                      <Chip
-                        size="small"
-                        variant="outlined"
-                        label={row.customerName || '—'}
-                      />
-                    </Stack>
-                  </CardContent>
-                </CardActionArea>
-              </Card>
-            ))}
-          </Stack>
+          <AnimatedList>
+            <Stack spacing={1.5}>
+              {rows.length === 0 && (
+                <Typography color="text.secondary">Проектів не знайдено</Typography>
+              )}
+              <AnimatePresence initial={false} mode="popLayout">
+                {rows.map((row) => (
+                  <AnimatedListItem key={row.id} id={row.id}>
+                    <SpotlightSurface
+                      radius={200}
+                      intensity={0.12}
+                      sx={{ borderRadius: 2 }}
+                    >
+                      <Card variant="outlined" sx={{ '&:hover': { boxShadow: 1 }, bgcolor: 'transparent' }}>
+                        <CardActionArea onClick={() => navigate(`/projects/${row.id}`)}>
+                          <CardContent sx={{ '&:last-child': { pb: 2 } }}>
+                            <Typography fontWeight={700} noWrap>
+                              {row.name}
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary" noWrap mt={0.5}>
+                              {row.address}
+                            </Typography>
+                            <Stack direction="row" spacing={1} mt={1.25} flexWrap="wrap" useFlexGap>
+                              {statusChip(row.status)}
+                              {row.hasPurchaseNeeds && (
+                                <Chip size="small" color="warning" label="Потрібно закупіти" />
+                              )}
+                              <Chip
+                                size="small"
+                                variant="outlined"
+                                label={row.customerName || '—'}
+                              />
+                            </Stack>
+                          </CardContent>
+                        </CardActionArea>
+                      </Card>
+                    </SpotlightSurface>
+                  </AnimatedListItem>
+                ))}
+              </AnimatePresence>
+            </Stack>
+          </AnimatedList>
         )
       ) : (
         <Box

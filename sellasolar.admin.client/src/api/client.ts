@@ -252,6 +252,38 @@ export async function apiGetBlob(url: string): Promise<{ blob: Blob; fileName: s
   return { blob: await response.blob(), fileName }
 }
 
+export async function apiPostBlob(
+  url: string,
+  body?: unknown,
+): Promise<{ blob: Blob; fileName: string | null }> {
+  const response = await withCsrfRetry(() =>
+    fetch(url, {
+      method: 'POST',
+      credentials: 'include',
+      headers: buildHeaders('POST', body),
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
+  )
+  if (response.status === 401) {
+    clearCsrfToken()
+    const message = await parseError(response)
+    onUnauthorized?.(message || 'Сесію завершено. Увійдіть знову.')
+    throw new Error(message || 'Сесію завершено. Увійдіть знову.')
+  }
+  if (!response.ok) throw new Error(await parseError(response))
+
+  const disposition = response.headers.get('Content-Disposition')
+  let fileName: string | null = null
+  if (disposition) {
+    const utfMatch = /filename\*=UTF-8''([^;]+)/i.exec(disposition)
+    const plainMatch = /filename="?([^";]+)"?/i.exec(disposition)
+    if (utfMatch?.[1]) fileName = decodeURIComponent(utfMatch[1])
+    else if (plainMatch?.[1]) fileName = plainMatch[1]
+  }
+
+  return { blob: await response.blob(), fileName }
+}
+
 /** Login does not require CSRF header (exempt on server). */
 export async function apiLogin<T>(url: string, body: unknown): Promise<T> {
   await ensureCsrfToken()

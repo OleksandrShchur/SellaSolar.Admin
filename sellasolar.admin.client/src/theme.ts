@@ -1,4 +1,5 @@
 import { createTheme, alpha } from '@mui/material/styles'
+import { pressableIconSx, pressableSx } from './motion/pressSx'
 
 /**
  * Palette aligned with https://oleksandrshchur.github.io/SellaSolar/
@@ -208,8 +209,7 @@ const theme = createTheme({
           borderRadius: 8,
           fontWeight: 600,
           letterSpacing: '0.01em',
-          transition:
-            'background-color 200ms ease-in-out, border-color 200ms ease-in-out, box-shadow 200ms ease-in-out, color 200ms ease-in-out',
+          ...pressableSx,
         },
         sizeMedium: {
           minHeight: 40,
@@ -372,6 +372,7 @@ const theme = createTheme({
       styleOverrides: {
         root: ({ theme: t }) => ({
           color: brandColors.textSecondary,
+          ...pressableIconSx,
           // Comfortable thumb targets on touch devices
           [t.breakpoints.down('md')]: {
             minWidth: 44,
@@ -391,6 +392,7 @@ const theme = createTheme({
           fontWeight: 600,
           borderColor: brandColors.borderStrong,
           color: brandColors.textSecondary,
+          ...pressableSx,
           '&.Mui-selected': {
             backgroundColor: alpha(brandColors.primary, 0.18),
             color: brandColors.slateInk,
@@ -414,6 +416,11 @@ const theme = createTheme({
           height: 3,
           borderRadius: '3px 3px 0 0',
           backgroundColor: brandColors.primaryDark,
+          transition:
+            'left 280ms cubic-bezier(0.22, 1, 0.36, 1), width 280ms cubic-bezier(0.22, 1, 0.36, 1)',
+          '@media (prefers-reduced-motion: reduce)': {
+            transition: 'none',
+          },
         },
       },
     },
@@ -533,6 +540,9 @@ const theme = createTheme({
     },
     MuiFab: {
       styleOverrides: {
+        root: {
+          ...pressableSx,
+        },
         primary: {
           backgroundColor: brandColors.primary,
           color: brandColors.slateInk,
@@ -541,6 +551,20 @@ const theme = createTheme({
             backgroundColor: brandColors.primaryDark,
             boxShadow: `0 6px 20px -10px ${brandColors.softShadow}`,
           },
+        },
+      },
+    },
+    MuiListItemButton: {
+      styleOverrides: {
+        root: {
+          ...pressableSx,
+        },
+      },
+    },
+    MuiBottomNavigationAction: {
+      styleOverrides: {
+        root: {
+          ...pressableIconSx,
         },
       },
     },

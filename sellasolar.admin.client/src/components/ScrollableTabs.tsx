@@ -105,6 +105,11 @@ export default function ScrollableTabs({ value, onChange, labels, sx }: Props) {
             height: 3,
             borderRadius: '3px 3px 0 0',
             backgroundColor: 'primary.dark',
+            transition:
+              'left 280ms cubic-bezier(0.22, 1, 0.36, 1), width 280ms cubic-bezier(0.22, 1, 0.36, 1)',
+            '@media (prefers-reduced-motion: reduce)': {
+              transition: 'none',
+            },
           },
           '& .MuiTabs-scrollButtons': {
             width: 32,

@@ -109,7 +109,9 @@ dotnet ef dbcontext scaffold `
   --table ProjectWorkers `
   --table WarehouseItems `
   --table WarehouseStockLots `
-  --table ProjectItemLotAllocations
+  --table ProjectItemLotAllocations `
+  --table ProjectExpenses `
+  --table AppSettings
 ```
 
 Do **not** scaffold `AspNet*` / `AuthSecurityLogs` into the Data project (Identity owns those).
@@ -154,7 +156,8 @@ Vite proxies `/api` and `/uploads` to the backend (see `vite.config.ts`).
 | Photos | `POST /api/projects/{id}/photos`, `DELETE /api/projects/{id}/photos/{photoId}` |
 | Warehouse | `GET/POST /api/warehouse-items`, `GET/PUT/DELETE /api/warehouse-items/{id}`, `GET /api/warehouse-items/categories` |
 | My jobs | `GET /api/my-jobs` |
-| Employees (users) | Admin: `GET/POST/PUT /api/users`, reset-password, activate/deactivate, block/unblock; Manager: `GET /api/users/workers` |
+| Employees (users) | Admin: `GET/POST/PUT /api/users`, reset-password, activate/deactivate, block/unblock; `GET /api/users/workers` |
+| Settings | `GET/PUT /api/settings`, `GET/POST /api/settings/sample-report` (logo is a fixed static asset; no upload API) |
 
 Authentication: cookie session, phone (`0XXXXXXXXX`) + password (see `Auth` in appsettings). Initial admins are seeded on startup when no admin exists yet.
 
@@ -172,6 +175,7 @@ Drop unused Identity email/2FA columns: `database/008_DropUnusedIdentityColumns.
 - **Склад** — CRUD, low-stock filter, detail shows projects using the item
 - **Співробітники** (Admin) — unified users/workers: roles, phone as login, block/unblock, reset password; worker type when role = Worker
 - **Мої завдання** (Worker) — projects assigned to the logged-in user
+- **Налаштування** (Admin) — seller/payment info, currency, sample PDF; company logo is fixed
 
 ## Known follow-ups
 - Soft-delete / audit log
