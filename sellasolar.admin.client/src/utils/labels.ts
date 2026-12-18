@@ -381,7 +381,7 @@ export const inventoryLabels = {
   generateReportBlockedTitle: 'Акт ще не можна згенерувати',
   generateReportBlockedHint:
     'Не всі матеріали закуплені та розподілені по партіях, або проєкт не в статусі «У роботі» / «Завершено».',
-  generateReportBlockedItems: 'Проблемні позиції:',
+  generateReportBlockedItems: 'Потребує уваги:',
   generateReportPreview: 'Попередній перегляд',
   generateReportPreviewLoading: 'Завантаження перегляду…',
   generateReportPreviewError:

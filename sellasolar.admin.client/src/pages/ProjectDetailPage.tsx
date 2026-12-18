@@ -45,6 +45,7 @@ import type {
   ProjectExpense,
   ProjectItem,
   ProjectPhoto,
+  ProjectReportBlockingItem,
   ProjectStatus,
   ProjectWorker,
   WarehouseItemList,
@@ -251,7 +252,8 @@ export default function ProjectDetailPage() {
 
   const [reportBlockedOpen, setReportBlockedOpen] = useState(false)
   const [reportBlockedMessage, setReportBlockedMessage] = useState<string | null>(null)
-  const [reportBlockedItems, setReportBlockedItems] = useState<string[]>([])
+  const [reportBlockedItems, setReportBlockedItems] = useState<ProjectReportBlockingItem[]>([])
+  const [highlightMaterialId, setHighlightMaterialId] = useState<number | null>(null)
   const [reportPreviewOpen, setReportPreviewOpen] = useState(false)
   const [reportPreviewUrl, setReportPreviewUrl] = useState<string | null>(null)
   const [reportFile, setReportFile] = useState<File | null>(null)
@@ -282,6 +284,44 @@ export default function ProjectDetailPage() {
       if (reportPreviewUrl) URL.revokeObjectURL(reportPreviewUrl)
     }
   }, [reportPreviewUrl])
+
+  useEffect(() => {
+    if (highlightMaterialId == null || tab !== 1) return
+    const el = document.getElementById(`project-material-${highlightMaterialId}`)
+    if (!el) return
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    const timer = window.setTimeout(() => setHighlightMaterialId(null), 2500)
+    return () => window.clearTimeout(timer)
+  }, [highlightMaterialId, tab, project?.items])
+
+  const goToBlockingItem = (item: ProjectReportBlockingItem) => {
+    setReportBlockedOpen(false)
+    if (
+      (item.reason === 'sellPrice' || item.reason === 'currency') &&
+      item.warehouseItemId != null
+    ) {
+      navigate(`/warehouse/${item.warehouseItemId}`)
+      return
+    }
+
+    const materialsTab = projectTabs.indexOf('materials')
+    if (materialsTab >= 0) setTab(materialsTab)
+    setHighlightMaterialId(item.projectItemId)
+
+    const projectItem = project?.items.find((i) => i.id === item.projectItemId)
+    if (
+      projectItem &&
+      !projectItem.isNonCatalog &&
+      projectItem.warehouseItemId != null &&
+      project?.status !== 'Completed'
+    ) {
+      const { toOrder, unallocated } = materialCoverage(projectItem)
+      // Open lot allocation when stock can cover the gap; otherwise stay on materials.
+      if (unallocated > 0 && toOrder <= 0) {
+        void openAllocations(projectItem)
+      }
+    }
+  }
 
   const canShareReport = useMemo(() => {
     if (!reportFile) return false
@@ -1169,12 +1209,16 @@ export default function ProjectDetailPage() {
                   return (
                     <Box
                       key={item.id}
+                      id={`project-material-${item.id}`}
                       sx={{
                         p: { xs: 1.5, sm: 2 },
                         borderRadius: 2,
                         border: '1.5px solid',
-                        borderColor: 'divider',
+                        borderColor:
+                          highlightMaterialId === item.id ? 'primary.main' : 'divider',
                         bgcolor: 'rgba(243, 235, 220, 0.45)',
+                        boxShadow: highlightMaterialId === item.id ? 2 : 0,
+                        transition: 'border-color 0.2s ease, box-shadow 0.2s ease',
                       }}
                     >
                       <Typography fontWeight={700}>
@@ -1224,20 +1268,26 @@ export default function ProjectDetailPage() {
                 return (
                 <Box
                   key={item.id}
+                  id={`project-material-${item.id}`}
                   sx={{
                     p: { xs: 1.5, sm: 2 },
                     borderRadius: 2,
                     border: '1.5px solid',
-                    borderColor: showPurchaseHint
-                      ? 'warning.main'
-                      : showAllocHint
-                        ? 'info.main'
-                        : 'divider',
+                    borderColor:
+                      highlightMaterialId === item.id
+                        ? 'primary.main'
+                        : showPurchaseHint
+                          ? 'warning.main'
+                          : showAllocHint
+                            ? 'info.main'
+                            : 'divider',
                     bgcolor: showPurchaseHint
                       ? 'rgba(237, 108, 2, 0.06)'
                       : showAllocHint
                         ? 'rgba(2, 136, 209, 0.06)'
                         : 'rgba(243, 235, 220, 0.45)',
+                    boxShadow: highlightMaterialId === item.id ? 2 : undefined,
+                    transition: 'border-color 0.2s ease, box-shadow 0.2s ease',
                     '&:hover': { boxShadow: 1, borderColor: 'primary.dark' },
                   }}
                 >
@@ -2238,9 +2288,28 @@ export default function ProjectDetailPage() {
                     gap: 0.75,
                   }}
                 >
-                  {reportBlockedItems.map((name) => (
-                    <Typography key={name} component="li" variant="body2">
-                      {name}
+                  {reportBlockedItems.map((item) => (
+                    <Typography key={item.projectItemId} component="li" variant="body2">
+                      <Link
+                        component="button"
+                        type="button"
+                        variant="body2"
+                        underline="always"
+                        onClick={() => goToBlockingItem(item)}
+                        sx={{
+                          textAlign: 'left',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          color: 'text.primary',
+                          textDecorationColor: 'rgba(21, 18, 14, 0.35)',
+                          '&:hover': {
+                            color: 'text.primary',
+                            textDecorationColor: 'text.primary',
+                          },
+                        }}
+                      >
+                        {item.name}
+                      </Link>
                     </Typography>
                   ))}
                 </Box>
