@@ -1258,30 +1258,10 @@ export default function ProjectDetailPage() {
                         {project.status === 'Completed' ? (
                           <>
                             {inventoryLabels.used}: {formatNumber(item.quantityNeeded)}
-                            {item.costFromStock != null && (
-                              <>
-                                {' '}
-                                · {inventoryLabels.costFromStock}: {formatNumber(item.costFromStock)}
-                                {item.sellFromStock != null && (
-                                  <>
-                                    {' · '}
-                                    {inventoryLabels.sellFromStock}:{' '}
-                                    {formatNumber(item.sellFromStock)}
-                                  </>
-                                )}
-                                {formatCostBreakdown(item) && (
-                                  <Typography component="span" color="text.secondary">
-                                    {' '}
-                                    ({formatCostBreakdown(item)})
-                                  </Typography>
-                                )}
-                              </>
-                            )}
                           </>
                         ) : (
                           <>
-                            {inventoryLabels.needed}: {formatNumber(item.quantityNeeded)} ·{' '}
-                            {inventoryLabels.fromStock}: {formatNumber(item.quantityFromStock)}
+                            {inventoryLabels.needed}: {formatNumber(item.quantityNeeded)}
                             {unallocated > 0 && (
                               <>
                                 {' '}
@@ -1304,25 +1284,6 @@ export default function ProjectDetailPage() {
                                 >
                                   {inventoryLabels.toOrder}: {formatNumber(toOrder)}
                                 </Box>
-                              </>
-                            )}
-                            {!item.isNonCatalog && item.costFromStock != null && (
-                              <>
-                                {' '}
-                                · {inventoryLabels.costFromStock}: {formatNumber(item.costFromStock)}
-                                {item.sellFromStock != null && (
-                                  <>
-                                    {' · '}
-                                    {inventoryLabels.sellFromStock}:{' '}
-                                    {formatNumber(item.sellFromStock)}
-                                  </>
-                                )}
-                                {formatCostBreakdown(item) && (
-                                  <Typography component="span" color="text.secondary">
-                                    {' '}
-                                    ({formatCostBreakdown(item)})
-                                  </Typography>
-                                )}
                               </>
                             )}
                           </>
@@ -1402,13 +1363,13 @@ export default function ProjectDetailPage() {
                               </Typography>
                             </Typography>
                             <Typography variant="body2" mt={0.5} color="text.secondary">
-                              {inventoryLabels.fromStock}: {formatNumber(item.quantityFromStock)}
+                              {inventoryLabels.needed}: {formatNumber(item.quantityNeeded)}
                               {formatCostBreakdown(item) && <> · {formatCostBreakdown(item)}</>}
                             </Typography>
                             <Typography variant="body2" mt={0.5} color="text.secondary">
-                              {inventoryLabels.costFromStock}: {formatMoney(item.costFromStock)}
+                              {inventoryLabels.cost}: {formatMoney(item.costFromStock)}
                               {' · '}
-                              {inventoryLabels.sellFromStock}: {formatMoney(item.sellFromStock)}
+                              {inventoryLabels.sell}: {formatMoney(item.sellFromStock)}
                               {' · '}
                               {inventoryLabels.margin}:{' '}
                               {formatMoney(
