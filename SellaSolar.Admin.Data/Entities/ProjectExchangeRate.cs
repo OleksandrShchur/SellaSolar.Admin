@@ -21,7 +21,7 @@ public partial class ProjectExchangeRate
     [Column(TypeName = "decimal(18, 8)")]
     public decimal Rate { get; set; }
 
-    /// <summary>Goverla ask (sell) quote timestamp used for this rate.</summary>
+    /// <summary>Goverla bid (buy) quote timestamp used for this rate.</summary>
     public DateTime RateDate { get; set; }
 
     public DateTime FetchedAt { get; set; }

@@ -11,6 +11,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  Divider,
   FormControl,
   IconButton,
   InputLabel,
@@ -45,6 +46,7 @@ import type {
   ProjectExpense,
   ProjectItem,
   ProjectPhoto,
+  ProjectReportBlockingItem,
   ProjectStatus,
   ProjectWorker,
   WarehouseItemList,
@@ -60,6 +62,7 @@ import {
   formatNumber,
   formatPhone,
   formatPhoneInput,
+  getCurrencyLabel,
   hasInvalidNumericChars,
   INVENTORY_CURRENCIES,
   inventoryLabels,
@@ -197,8 +200,10 @@ export default function ProjectDetailPage() {
     customerEmail: '',
     startDate: '',
     endDate: '',
+    currency: '' as '' | InventoryCurrency,
     customData: [] as CustomDataRow[],
   })
+  const [currencySectionEditing, setCurrencySectionEditing] = useState(false)
 
   const [itemOpen, setItemOpen] = useState(false)
   const [itemMode, setItemMode] = useState<'catalog' | 'custom'>('catalog')
@@ -251,7 +256,8 @@ export default function ProjectDetailPage() {
 
   const [reportBlockedOpen, setReportBlockedOpen] = useState(false)
   const [reportBlockedMessage, setReportBlockedMessage] = useState<string | null>(null)
-  const [reportBlockedItems, setReportBlockedItems] = useState<string[]>([])
+  const [reportBlockedItems, setReportBlockedItems] = useState<ProjectReportBlockingItem[]>([])
+  const [highlightMaterialId, setHighlightMaterialId] = useState<number | null>(null)
   const [reportPreviewOpen, setReportPreviewOpen] = useState(false)
   const [reportPreviewUrl, setReportPreviewUrl] = useState<string | null>(null)
   const [reportFile, setReportFile] = useState<File | null>(null)
@@ -282,6 +288,44 @@ export default function ProjectDetailPage() {
       if (reportPreviewUrl) URL.revokeObjectURL(reportPreviewUrl)
     }
   }, [reportPreviewUrl])
+
+  useEffect(() => {
+    if (highlightMaterialId == null || tab !== 1) return
+    const el = document.getElementById(`project-material-${highlightMaterialId}`)
+    if (!el) return
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    const timer = window.setTimeout(() => setHighlightMaterialId(null), 2500)
+    return () => window.clearTimeout(timer)
+  }, [highlightMaterialId, tab, project?.items])
+
+  const goToBlockingItem = (item: ProjectReportBlockingItem) => {
+    setReportBlockedOpen(false)
+    if (
+      (item.reason === 'sellPrice' || item.reason === 'currency') &&
+      item.warehouseItemId != null
+    ) {
+      navigate(`/warehouse/${item.warehouseItemId}`)
+      return
+    }
+
+    const materialsTab = projectTabs.indexOf('materials')
+    if (materialsTab >= 0) setTab(materialsTab)
+    setHighlightMaterialId(item.projectItemId)
+
+    const projectItem = project?.items.find((i) => i.id === item.projectItemId)
+    if (
+      projectItem &&
+      !projectItem.isNonCatalog &&
+      projectItem.warehouseItemId != null &&
+      project?.status !== 'Completed'
+    ) {
+      const { toOrder, unallocated } = materialCoverage(projectItem)
+      // Open lot allocation when stock can cover the gap; otherwise stay on materials.
+      if (unallocated > 0 && toOrder <= 0) {
+        void openAllocations(projectItem)
+      }
+    }
+  }
 
   const canShareReport = useMemo(() => {
     if (!reportFile) return false
@@ -344,6 +388,7 @@ export default function ProjectDetailPage() {
       customerEmail: project.customerEmail ?? '',
       startDate: project.startDate ? project.startDate.slice(0, 10) : '',
       endDate: project.endDate ? project.endDate.slice(0, 10) : '',
+      currency: (project.currency as InventoryCurrency | null | undefined) ?? '',
       customData: project.customData.map((c) => ({ key: c.key, value: c.value })),
     })
     setEditCustomDataErrors(false)
@@ -358,7 +403,7 @@ export default function ProjectDetailPage() {
     }
     setEditCustomDataErrors(false)
     try {
-      const updated = await projectsApi.update(projectId, {
+      let updated = await projectsApi.update(projectId, {
         name: editForm.name,
         description: editForm.description || null,
         address: editForm.address,
@@ -370,8 +415,14 @@ export default function ProjectDetailPage() {
         endDate: editForm.endDate || null,
         customData: normalizeCustomData(editForm.customData),
       })
+      const nextCurrency = editForm.currency || null
+      const prevCurrency = (project?.currency as string | null | undefined) ?? null
+      if (nextCurrency !== prevCurrency) {
+        updated = await projectsApi.updateCurrency(projectId, nextCurrency)
+      }
       setProject(updated ?? null)
       setEditOpen(false)
+      setCurrencySectionEditing(false)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не вдалося зберегти')
     }
@@ -960,104 +1011,154 @@ export default function ProjectDetailPage() {
         <Box sx={{ p: panelPad }}>
           <TabPanel value={tab} index={0} direction={tabDirection}>
             <Stack spacing={3}>
-              <DetailFieldGrid columns={{ xs: 1, sm: 2 }}>
-                <DetailField fullWidth label="Адреса" value={project.address || '—'} />
-                <DetailField fullWidth label="Опис" value={project.description || '—'} />
-                <DetailField label="Клієнт" value={project.customerName || '—'} />
-                <DetailField label="Телефон">
-                  {project.customerPhone && toTelHref(project.customerPhone) ? (
-                    <Link href={toTelHref(project.customerPhone)!} underline="hover" color="inherit">
-                      {formatPhone(project.customerPhone)}
-                    </Link>
-                  ) : (
-                    '—'
-                  )}
-                </DetailField>
-                <DetailField label="Email" value={project.customerEmail || '—'} />
-                <DetailField label="Початок" value={formatDate(project.startDate)} />
-                <DetailField label="Кінець" value={formatDate(project.endDate)} />
-                <DetailField label="Створено" value={formatDateTime(project.createdAt)} />
-                <DetailField label="Оновлено" value={formatDateTime(project.updatedAt)} />
-              </DetailFieldGrid>
+              <DetailSection title="Основне" divided={false}>
+                <DetailFieldGrid columns={{ xs: 1, sm: 2 }}>
+                  <DetailField fullWidth label="Адреса" value={project.address || '—'} />
+                  <DetailField fullWidth label="Опис" value={project.description || '—'} />
+                </DetailFieldGrid>
+              </DetailSection>
+
+              <DetailSection title="Контакти">
+                <DetailFieldGrid columns={{ xs: 1, sm: 2 }}>
+                  <DetailField label="Клієнт" value={project.customerName || '—'} />
+                  <DetailField label="Телефон">
+                    {project.customerPhone && toTelHref(project.customerPhone) ? (
+                      <Link href={toTelHref(project.customerPhone)!} underline="hover" color="inherit">
+                        {formatPhone(project.customerPhone)}
+                      </Link>
+                    ) : (
+                      '—'
+                    )}
+                  </DetailField>
+                  <DetailField fullWidth label="Email" value={project.customerEmail || '—'} />
+                </DetailFieldGrid>
+              </DetailSection>
+
+              <DetailSection title="Терміни">
+                <DetailFieldGrid columns={{ xs: 1, sm: 2 }}>
+                  <DetailField label="Початок" value={formatDate(project.startDate)} />
+                  <DetailField label="Кінець" value={formatDate(project.endDate)} />
+                  <DetailField label="Створено" value={formatDateTime(project.createdAt)} />
+                  <DetailField label="Оновлено" value={formatDateTime(project.updatedAt)} />
+                </DetailFieldGrid>
+              </DetailSection>
 
               {canManageProject && (
                 <DetailSection title={inventoryLabels.projectCurrency}>
                   <Stack spacing={2}>
-                    <Typography
-                      variant="body2"
-                      sx={{ color: brandColors.textSecondary, lineHeight: 1.45, maxWidth: 560 }}
-                    >
-                      {inventoryLabels.projectCurrencyHint}
-                    </Typography>
-                    <Stack
-                      direction={{ xs: 'column', sm: 'row' }}
-                      spacing={1.25}
-                      alignItems={{ sm: 'flex-start' }}
-                    >
-                      <FormControl
-                        size="small"
-                        sx={{ minWidth: { xs: '100%', sm: 240 } }}
-                        disabled={currencySaving}
+                    {currencySectionEditing ? (
+                      <Stack
+                        direction={{ xs: 'column', sm: 'row' }}
+                        spacing={1.25}
+                        alignItems={{ sm: 'flex-start' }}
                       >
-                        <InputLabel id="project-report-currency-label">
-                          {inventoryLabels.projectCurrency}
-                        </InputLabel>
-                        <Select
-                          labelId="project-report-currency-label"
-                          label={inventoryLabels.projectCurrency}
-                          value={(project.currency as InventoryCurrency | null | undefined) ?? ''}
-                          displayEmpty
-                          renderValue={renderInventoryCurrencySelectValue}
-                          onChange={(e) =>
-                            void saveProjectCurrency(e.target.value as '' | InventoryCurrency)
-                          }
+                        <FormControl
+                          size="small"
+                          sx={{ minWidth: { xs: '100%', sm: 240 } }}
+                          disabled={currencySaving}
+                        >
+                          <Select
+                            displayEmpty
+                            value={(project.currency as InventoryCurrency | null | undefined) ?? ''}
+                            renderValue={renderInventoryCurrencySelectValue}
+                            onChange={(e) =>
+                              void saveProjectCurrency(e.target.value as '' | InventoryCurrency)
+                            }
+                            inputProps={{ 'aria-label': inventoryLabels.projectCurrency }}
+                            sx={{
+                              bgcolor: brandColors.morningBg,
+                              fontWeight: 600,
+                            }}
+                          >
+                            <MenuItem value="">
+                              <em>Не обрано</em>
+                            </MenuItem>
+                            {INVENTORY_CURRENCIES.map((c) => (
+                              <MenuItem key={c.code} value={c.code}>
+                                {c.label}
+                              </MenuItem>
+                            ))}
+                          </Select>
+                        </FormControl>
+                        <Button
+                          variant="outlined"
+                          color="primary"
+                          size="medium"
+                          disabled={!project.currency || ratesRefreshing || currencySaving}
+                          onClick={() => void refreshProjectRates()}
                           sx={{
+                            alignSelf: { sm: 'stretch' },
+                            px: 2,
+                            fontWeight: 700,
                             bgcolor: brandColors.morningBg,
-                            fontWeight: 600,
                           }}
                         >
-                          <MenuItem value="">
-                            <em>Не обрано</em>
-                          </MenuItem>
-                          {INVENTORY_CURRENCIES.map((c) => (
-                            <MenuItem key={c.code} value={c.code}>
-                              {c.label}
-                            </MenuItem>
-                          ))}
-                        </Select>
-                      </FormControl>
-                      <Button
-                        variant="outlined"
-                        color="primary"
-                        size="medium"
-                        disabled={!project.currency || ratesRefreshing || currencySaving}
-                        onClick={() => void refreshProjectRates()}
-                        sx={{
-                          alignSelf: { sm: 'stretch' },
-                          px: 2,
-                          fontWeight: 700,
-                          bgcolor: brandColors.morningBg,
-                        }}
+                          {ratesRefreshing
+                            ? inventoryLabels.refreshingExchangeRates
+                            : inventoryLabels.refreshExchangeRates}
+                        </Button>
+                        <Button
+                          variant="text"
+                          size="medium"
+                          onClick={() => setCurrencySectionEditing(false)}
+                          sx={{ alignSelf: { sm: 'stretch' }, fontWeight: 700 }}
+                        >
+                          Готово
+                        </Button>
+                      </Stack>
+                    ) : (
+                      <Stack
+                        direction="row"
+                        spacing={1.25}
+                        alignItems="center"
+                        justifyContent="space-between"
+                        flexWrap="wrap"
+                        useFlexGap
                       >
-                        {ratesRefreshing
-                          ? inventoryLabels.refreshingExchangeRates
-                          : inventoryLabels.refreshExchangeRates}
-                      </Button>
-                    </Stack>
+                        <Typography
+                          sx={{
+                            color: brandColors.slateInk,
+                            fontWeight: 600,
+                            fontSize: '0.9875rem',
+                            lineHeight: 1.5,
+                          }}
+                        >
+                          {project.currency
+                            ? getCurrencyLabel(project.currency)
+                            : 'Не обрано'}
+                        </Typography>
+                        <Button
+                          variant="outlined"
+                          size="small"
+                          startIcon={<EditOutlinedIcon />}
+                          onClick={() => setCurrencySectionEditing(true)}
+                          sx={{ fontWeight: 700, bgcolor: brandColors.morningBg }}
+                        >
+                          Змінити
+                        </Button>
+                      </Stack>
+                    )}
+
                     <Box
                       sx={{
-                        p: 1.75,
+                        pt: 2,
+                        pr: 2,
+                        pb: 2,
+                        pl: 2,
                         borderRadius: 2,
                         border: '1.5px solid',
                         borderColor: brandColors.borderStrong,
                         bgcolor: brandColors.morningBg,
+                        boxSizing: 'border-box',
                       }}
                     >
                       <Typography
                         variant="overline"
                         component="div"
                         sx={{
+                          m: 0,
                           mb: 1.25,
+                          lineHeight: 1.35,
                           color: brandColors.textMuted,
                           letterSpacing: '0.06em',
                           fontWeight: 700,
@@ -1084,9 +1185,22 @@ export default function ProjectDetailPage() {
                           {inventoryLabels.noExchangeRates}
                         </Typography>
                       ) : (
-                        <Stack spacing={1.25}>
+                        <Stack
+                          direction={{ xs: 'column', sm: 'row' }}
+                          spacing={{ xs: 1.5, sm: 2.5 }}
+                          divider={
+                            <Divider
+                              orientation="vertical"
+                              flexItem
+                              sx={{
+                                display: { xs: 'none', sm: 'block' },
+                                borderColor: brandColors.borderStrong,
+                              }}
+                            />
+                          }
+                        >
                           {(project.exchangeRates ?? []).map((rate) => (
-                            <Box key={rate.fromCurrency}>
+                            <Box key={rate.fromCurrency} sx={{ minWidth: 0 }}>
                               <Typography
                                 sx={{
                                   fontWeight: 800,
@@ -1169,12 +1283,16 @@ export default function ProjectDetailPage() {
                   return (
                     <Box
                       key={item.id}
+                      id={`project-material-${item.id}`}
                       sx={{
                         p: { xs: 1.5, sm: 2 },
                         borderRadius: 2,
                         border: '1.5px solid',
-                        borderColor: 'divider',
+                        borderColor:
+                          highlightMaterialId === item.id ? 'primary.main' : 'divider',
                         bgcolor: 'rgba(243, 235, 220, 0.45)',
+                        boxShadow: highlightMaterialId === item.id ? 2 : 0,
+                        transition: 'border-color 0.2s ease, box-shadow 0.2s ease',
                       }}
                     >
                       <Typography fontWeight={700}>
@@ -1224,20 +1342,26 @@ export default function ProjectDetailPage() {
                 return (
                 <Box
                   key={item.id}
+                  id={`project-material-${item.id}`}
                   sx={{
                     p: { xs: 1.5, sm: 2 },
                     borderRadius: 2,
                     border: '1.5px solid',
-                    borderColor: showPurchaseHint
-                      ? 'warning.main'
-                      : showAllocHint
-                        ? 'info.main'
-                        : 'divider',
+                    borderColor:
+                      highlightMaterialId === item.id
+                        ? 'primary.main'
+                        : showPurchaseHint
+                          ? 'warning.main'
+                          : showAllocHint
+                            ? 'info.main'
+                            : 'divider',
                     bgcolor: showPurchaseHint
                       ? 'rgba(237, 108, 2, 0.06)'
                       : showAllocHint
                         ? 'rgba(2, 136, 209, 0.06)'
                         : 'rgba(243, 235, 220, 0.45)',
+                    boxShadow: highlightMaterialId === item.id ? 2 : undefined,
+                    transition: 'border-color 0.2s ease, box-shadow 0.2s ease',
                     '&:hover': { boxShadow: 1, borderColor: 'primary.dark' },
                   }}
                 >
@@ -1706,6 +1830,34 @@ export default function ProjectDetailPage() {
               value={editForm.endDate}
               onChange={(e) => setEditForm({ ...editForm, endDate: e.target.value })}
             />
+            <FormControl fullWidth>
+              <InputLabel id="project-edit-currency-label">{inventoryLabels.projectCurrency}</InputLabel>
+              <Select
+                labelId="project-edit-currency-label"
+                label={inventoryLabels.projectCurrency}
+                value={editForm.currency}
+                displayEmpty
+                renderValue={renderInventoryCurrencySelectValue}
+                onChange={(e) =>
+                  setEditForm({
+                    ...editForm,
+                    currency: e.target.value as '' | InventoryCurrency,
+                  })
+                }
+              >
+                <MenuItem value="">
+                  <em>Не обрано</em>
+                </MenuItem>
+                {INVENTORY_CURRENCIES.map((c) => (
+                  <MenuItem key={c.code} value={c.code}>
+                    {c.label}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+            <Typography variant="caption" color="text.secondary">
+              Необов’язково. Потрібна лише для генерації акту.
+            </Typography>
             <CustomDataEditor
               rows={editForm.customData}
               onChange={(customData) => {
@@ -2238,9 +2390,28 @@ export default function ProjectDetailPage() {
                     gap: 0.75,
                   }}
                 >
-                  {reportBlockedItems.map((name) => (
-                    <Typography key={name} component="li" variant="body2">
-                      {name}
+                  {reportBlockedItems.map((item) => (
+                    <Typography key={item.projectItemId} component="li" variant="body2">
+                      <Link
+                        component="button"
+                        type="button"
+                        variant="body2"
+                        underline="always"
+                        onClick={() => goToBlockingItem(item)}
+                        sx={{
+                          textAlign: 'left',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          color: 'text.primary',
+                          textDecorationColor: 'rgba(21, 18, 14, 0.35)',
+                          '&:hover': {
+                            color: 'text.primary',
+                            textDecorationColor: 'text.primary',
+                          },
+                        }}
+                      >
+                        {item.name}
+                      </Link>
                     </Typography>
                   ))}
                 </Box>

@@ -49,7 +49,7 @@ public class ProjectCurrencyService
     }
 
     /// <summary>
-    /// Fetches missing (or all, when <paramref name="forceRefresh"/>) sell rates from Goverla
+    /// Fetches missing (or all, when <paramref name="forceRefresh"/>) buy rates from Goverla
     /// and freezes them on the project. Existing rates are kept when not forcing refresh.
     /// </summary>
     public async Task EnsureExchangeRatesAsync(
@@ -81,12 +81,12 @@ public class ProjectCurrencyService
         if (missing.Count == 0)
             return;
 
-        var quotes = await _goverla.GetSellQuotesVsUahAsync(ct);
+        var quotes = await _goverla.GetBuyQuotesVsUahAsync(ct);
         var now = DateTime.UtcNow;
 
         foreach (var from in missing)
         {
-            var rate = Currencies.RateFromUahQuotes(from, projectCurrency, quotes.AskValues);
+            var rate = Currencies.RateFromUahQuotes(from, projectCurrency, quotes.BidValues);
             var rateDate = quotes.RateDateForPair(from, projectCurrency);
 
             if (existing.TryGetValue(from, out var row))

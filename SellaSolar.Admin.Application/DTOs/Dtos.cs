@@ -284,7 +284,17 @@ public record NonCatalogPurchaseRequestDto(
     /// <summary>Set when the line is already linked to a catalog item (qty may still be 0).</summary>
     int? WarehouseItemId);
 
+/// <summary>
+/// Reason a project material blocks akt generation.
+/// Values: allocation (purchase/lot split), sellPrice, currency.
+/// </summary>
+public record ProjectReportBlockingItemDto(
+    string Name,
+    int ProjectItemId,
+    int? WarehouseItemId,
+    string Reason);
+
 public record ProjectReportReadinessDto(
     bool CanGenerate,
     string? Message,
-    IReadOnlyList<string> BlockingItems);
+    IReadOnlyList<ProjectReportBlockingItemDto> BlockingItems);

@@ -198,7 +198,7 @@ public class ProjectReportService
             return new ProjectReportReadinessDto(
                 false,
                 "Акт можна згенерувати лише для проєкту в статусі «У роботі» або «Завершено».",
-                Array.Empty<string>());
+                Array.Empty<ProjectReportBlockingItemDto>());
         }
 
         if (string.IsNullOrWhiteSpace(project.Currency) || !Currencies.IsSupported(project.Currency))
@@ -206,23 +206,25 @@ public class ProjectReportService
             return new ProjectReportReadinessDto(
                 false,
                 "Оберіть валюту проєкту для акту (і збережіть курси з Говерли за потреби).",
-                Array.Empty<string>());
+                Array.Empty<ProjectReportBlockingItemDto>());
         }
 
-        var blockingAllocation = new List<string>();
-        var blockingSellPrice = new List<string>();
-        var blockingCurrency = new List<string>();
+        var blockingAllocation = new List<ProjectReportBlockingItemDto>();
+        var blockingSellPrice = new List<ProjectReportBlockingItemDto>();
+        var blockingCurrency = new List<ProjectReportBlockingItemDto>();
 
         foreach (var item in project.ProjectItems.OrderBy(i => i.Id))
         {
             var name = item.WarehouseItem?.Name
                 ?? item.RequestedName
                 ?? $"#{item.Id}";
+            ProjectReportBlockingItemDto Blocking(string reason) =>
+                new(name, item.Id, item.WarehouseItemId, reason);
 
             if (item.WarehouseItemId is null)
             {
                 if (item.NeedsPurchase || item.QuantityToPurchase > 0)
-                    blockingAllocation.Add(name);
+                    blockingAllocation.Add(Blocking("allocation"));
                 continue;
             }
 
@@ -232,18 +234,18 @@ public class ProjectReportService
                 || item.NeedsPurchase
                 || item.QuantityToPurchase > 0)
             {
-                blockingAllocation.Add(name);
+                blockingAllocation.Add(Blocking("allocation"));
                 continue;
             }
 
             var missingSell = item.ProjectItemLotAllocations?
                 .Any(a => a.Quantity > 0 && a.WarehouseStockLot?.UnitSellPrice is null) == true;
             if (missingSell)
-                blockingSellPrice.Add(name);
+                blockingSellPrice.Add(Blocking("sellPrice"));
 
             if (string.IsNullOrWhiteSpace(item.WarehouseItem?.Currency)
                 || !Currencies.IsSupported(item.WarehouseItem.Currency))
-                blockingCurrency.Add(name);
+                blockingCurrency.Add(Blocking("currency"));
         }
 
         if (blockingAllocation.Count > 0)
@@ -270,7 +272,7 @@ public class ProjectReportService
                 blockingCurrency);
         }
 
-        return new ProjectReportReadinessDto(true, null, Array.Empty<string>());
+        return new ProjectReportReadinessDto(true, null, Array.Empty<ProjectReportBlockingItemDto>());
     }
 
     private static IReadOnlyList<ReportLine> BuildLines(Project project, string projectCurrency)
@@ -604,11 +606,10 @@ public class ProjectReportService
                             ratesCol.Item().Text(text =>
                             {
                                 text.DefaultTextStyle(x => x.FontSize(8).Bold());
-                                text.Span("Курси валют (продаж, ");
+                                text.Span("Курси валют (купівля, ");
                                 text.Span("Говерла")
                                     .FontColor(Colors.Blue.Medium)
-                                    .Underline()
-                                    .Hyperlink(GoverlaUrl);
+                                    .Underline();
                                 text.Span("):");
                             });
                             foreach (var rate in equivalent.Rates)
