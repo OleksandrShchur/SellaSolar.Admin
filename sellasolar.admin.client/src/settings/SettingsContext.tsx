@@ -3,6 +3,9 @@ import type { AppSettings } from '../api/types'
 import { settingsApi } from '../api'
 import { setActiveCurrency, formatMoney as formatMoneyUtil, getCurrencySymbol } from '../utils/labels'
 
+/** Fixed company logo in client `public/` — not stored or uploaded via settings. */
+export const STATIC_LOGO_URL = '/sella-solar-sticker.png'
+
 interface SettingsContextValue {
   settings: AppSettings | null
   loading: boolean
@@ -11,7 +14,7 @@ interface SettingsContextValue {
   updateSettingsState: (newSettings: AppSettings) => void
   currency: string
   currencySymbol: string
-  logoUrl: string | null
+  logoUrl: string
   companyName: string
   formatMoney: (value?: number | null) => string
 }
@@ -48,7 +51,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const currency = settings?.currency || 'USD'
   const currencySymbol = getCurrencySymbol(currency)
-  const logoUrl = settings?.logoUrl || null
+  const logoUrl = STATIC_LOGO_URL
   const companyName = settings?.companyName || 'SELLA SOLAR'
 
   const formattedMoney = useCallback(

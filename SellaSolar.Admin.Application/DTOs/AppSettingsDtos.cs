@@ -10,7 +10,6 @@ public record AppSettingsDto(
     string Phone,
     string Address,
     string Email,
-    string? LogoUrl,
     string Currency,
     DateTime UpdatedAt
 );

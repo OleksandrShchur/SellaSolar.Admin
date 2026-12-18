@@ -77,7 +77,7 @@ public class ProjectReportService
 
         var lines = BuildLines(project);
         var generatedAt = DateTime.Now;
-        var logoPath = ResolveLogoPath(settings?.LogoUrl);
+        var logoPath = ResolveLogoPath();
         var pdf = BuildPdf(project, lines, generatedAt, logoPath, companyTitle, sellerLines, currencySymbol);
         var safeName = SanitizeFileName(project.Name);
         var fileName = $"akt-{safeName}-{generatedAt:yyyyMMdd}.pdf";
@@ -103,7 +103,7 @@ public class ProjectReportService
             ? BuildSellerLinesFromRequest(overrideSettings)
             : BuildSellerLines(settings);
 
-        var logoPath = ResolveLogoPath(settings?.LogoUrl);
+        var logoPath = ResolveLogoPath();
 
         var sampleProject = new Project
         {
@@ -242,19 +242,14 @@ public class ProjectReportService
         return lines;
     }
 
-    private string? ResolveLogoPath(string? customLogoUrl)
+    private string? ResolveLogoPath()
     {
-        if (!string.IsNullOrWhiteSpace(customLogoUrl))
-        {
-            var customPath = Path.Combine(
-                _env.ContentRootPath,
-                "wwwroot",
-                customLogoUrl.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
-            if (File.Exists(customPath))
-                return customPath;
-        }
-
-        return null;
+        var staticPath = Path.Combine(
+            _env.ContentRootPath,
+            "wwwroot",
+            "assets",
+            "sella-solar-logo.png");
+        return File.Exists(staticPath) ? staticPath : null;
     }
 
     private static IReadOnlyList<string> BuildSellerLines(AppSetting? settings)

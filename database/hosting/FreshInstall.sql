@@ -371,8 +371,11 @@ IF NOT EXISTS (SELECT 1 FROM dbo.__SchemaPatches WHERE PatchName = N'019_UnitSel
 IF NOT EXISTS (SELECT 1 FROM dbo.__SchemaPatches WHERE PatchName = N'020_AppSettings')
     INSERT INTO dbo.__SchemaPatches (PatchName) VALUES (N'020_AppSettings')
 
+IF NOT EXISTS (SELECT 1 FROM dbo.__SchemaPatches WHERE PatchName = N'021_DropAppSettingsLogoUrl')
+    INSERT INTO dbo.__SchemaPatches (PatchName) VALUES (N'021_DropAppSettingsLogoUrl')
+
 ------------------------------------------------------------------
--- App settings (portal branding, operating currency, invoice payment info)
+-- App settings (seller/payment info + currency; logo is a fixed static asset)
 ------------------------------------------------------------------
 IF OBJECT_ID(N'dbo.AppSettings', N'U') IS NULL
 BEGIN
@@ -388,7 +391,6 @@ BEGIN
         Phone NVARCHAR(50) NOT NULL CONSTRAINT DF_AppSettings_Phone DEFAULT N'068 66 96 774',
         Address NVARCHAR(500) NOT NULL CONSTRAINT DF_AppSettings_Address DEFAULT N'селище Товсте, вул.С.Наливайка 67',
         Email NVARCHAR(200) NOT NULL CONSTRAINT DF_AppSettings_Email DEFAULT N'sella.solarix@gmail.com',
-        LogoUrl NVARCHAR(500) NULL,
         Currency NVARCHAR(10) NOT NULL CONSTRAINT DF_AppSettings_Currency DEFAULT N'USD',
         UpdatedAt DATETIME2 NOT NULL CONSTRAINT DF_AppSettings_UpdatedAt DEFAULT (SYSUTCDATETIME()),
         CONSTRAINT CK_AppSettings_SingleRow CHECK (Id = 1)
@@ -397,8 +399,8 @@ END
 
 IF NOT EXISTS (SELECT 1 FROM dbo.AppSettings WHERE Id = 1)
 BEGIN
-    INSERT INTO dbo.AppSettings (Id, CompanyName, SellerName, BankName, Iban, Edrpou, Mfo, Phone, Address, Email, LogoUrl, Currency, UpdatedAt)
-    VALUES (1, N'SELLA SOLAR', N'ФОП Карлічук Я.В.', N'АТ «УНІВЕРСАЛ БАНК»', N'UA233220010000026000350064724', N'3695303673', N'322001', N'068 66 96 774', N'селище Товсте, вул.С.Наливайка 67', N'sella.solarix@gmail.com', NULL, N'USD', SYSUTCDATETIME())
+    INSERT INTO dbo.AppSettings (Id, CompanyName, SellerName, BankName, Iban, Edrpou, Mfo, Phone, Address, Email, Currency, UpdatedAt)
+    VALUES (1, N'SELLA SOLAR', N'ФОП Карлічук Я.В.', N'АТ «УНІВЕРСАЛ БАНК»', N'UA233220010000026000350064724', N'3695303673', N'322001', N'068 66 96 774', N'селище Товсте, вул.С.Наливайка 67', N'sella.solarix@gmail.com', N'USD', SYSUTCDATETIME())
 END
 
 PRINT N'FreshInstall completed. Connect the app and set Auth:SeedAdmins passwords.'

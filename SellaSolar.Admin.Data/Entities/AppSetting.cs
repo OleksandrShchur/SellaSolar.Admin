@@ -38,9 +38,6 @@ public partial class AppSetting
     [StringLength(200)]
     public string Email { get; set; } = null!;
 
-    [StringLength(500)]
-    public string? LogoUrl { get; set; }
-
     [StringLength(10)]
     public string Currency { get; set; } = null!;
 

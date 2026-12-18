@@ -203,12 +203,6 @@ export const settingsApi = {
   get: () => apiGet<AppSettings>('/api/settings'),
   update: (body: UpdateAppSettingsRequest) =>
     apiSend<AppSettings>('/api/settings', 'PUT', body) as Promise<AppSettings>,
-  uploadLogo: (file: File) => {
-    const formData = new FormData()
-    formData.append('file', file)
-    return apiUpload<AppSettings>('/api/settings/logo', formData)
-  },
-  deleteLogo: () => apiSend<AppSettings>('/api/settings/logo', 'DELETE') as Promise<AppSettings>,
   sampleReport: (body?: UpdateAppSettingsRequest) =>
     body
       ? apiPostBlob('/api/settings/sample-report', body)

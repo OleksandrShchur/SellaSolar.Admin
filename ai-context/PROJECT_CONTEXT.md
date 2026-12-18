@@ -2,7 +2,7 @@
 
 Share this file (or the whole `ai-context/` folder) with another AI tool so it understands the codebase without exploring from scratch.
 
-**Last updated:** 2026-09-25  
+**Last updated:** 2026-12-18  
 **Product:** Internal CRM / admin panel for a solar panel installation company (projects, warehouse, employees).  
 **UI language:** Ukrainian. Code identifiers and comments: English.
 
@@ -74,7 +74,7 @@ Controllers stay thin: call Application services, map exceptions to HTTP.
 | `ProjectExpenses` | Manual project costs (category, amount, optional date/notes); stock costs stay derived from allocations |
 | `ProjectWorkers` | Assigns `AspNetUsers` to a project (`UserId` NVARCHAR(450)) |
 | `WarehouseItems` | Catalog inventory identity: qty summary, unit, category, low-stock |
-| `AppSettings` | Portal configuration: company/seller name, bank, IBAN, EDRPOU, MFO, phone, address, email, logo URL, currency |
+| `AppSettings` | Portal configuration: company/seller name, bank, IBAN, EDRPOU, MFO, phone, address, email, currency (logo is a fixed static asset, not in DB) |
 
 ### Project status values
 
@@ -224,10 +224,12 @@ List/create/update, reset-password, activate/deactivate, block/unblock.
 
 | Method | Path | Role | Notes |
 |--------|------|------|-------|
-| GET | `/` | Public | Get portal settings (branding, currency, seller/payment info) |
+| GET | `/` | Public | Get portal settings (company/seller/payment info, currency) |
 | PUT | `/` | Admin | Update settings |
-| POST | `/logo` | Admin | Upload portal logo (image up to 10MB) |
-| DELETE | `/logo` | Admin | Reset logo to default |  
+| GET/POST | `/sample-report` | Admin | Sample PDF Akt (POST may send draft settings override) |
+
+Company logo is **not** configurable via API. UI uses `public/sella-solar-sticker.png`; PDF reports use `wwwroot/assets/sella-solar-logo.png`.
+
 `GET /api/users/workers` — workers for project assignment (policy `CanManageProjects`).
 
 ### My jobs — `/api/my-jobs` (Admin + Worker)
@@ -248,7 +250,8 @@ sellasolar.admin.client/src/
   auth/          # AuthContext, ProtectedRoute, HomeRedirect
   components/    # ChangePasswordDialog, RowActionsMenu
   layout/        # AppLayout (nav)
-  pages/         # Login, Projects, ProjectDetail, Warehouse, WarehouseDetail, Users, MyJobs, NoAccess
+  pages/         # Login, Projects, ProjectDetail, Warehouse, WarehouseDetail, Users, MyJobs, Settings, NoAccess
+  settings/      # SettingsContext (currency + static logo URL)
   utils/labels.ts
   theme.ts
   App.tsx
@@ -269,6 +272,7 @@ sellasolar.admin.client/src/
 - **Співробітники** — unified users (replaces old separate Workers page); phone login; role + optional worker type
 - **Мої завдання** — worker’s assigned projects
 - **Проект → матеріали** — manual lot allocation dialog; `costFromStock` from allocated lots
+- **Налаштування** — Admin: company/seller/payment info + currency; sample PDF preview. Logo is fixed (not editable).
 
 Legacy note: `WorkersPage.tsx` may still exist on disk but is **not** routed; users are managed via `UsersPage`.
 
@@ -296,9 +300,10 @@ Legacy note: `WorkersPage.tsx` may still exist on disk but is **not** routed; us
 | `017_UserCardNumber.sql` | Bank card number on AspNetUsers |
 | `018_WarehouseLotUnitSellPrice.sql` | UnitSellPrice on WarehouseStockLots + SellFromStock on ProjectItems |
 | `019_UnitSellPriceNotBelowUnitCost.sql` | Check constraint: UnitSellPrice >= UnitCost |
-| `020_AppSettings.sql` | AppSettings table for branding, currency, and invoice seller/payment info |
+| `020_AppSettings.sql` | AppSettings table for currency and invoice seller/payment info (initially included LogoUrl) |
+| `021_DropAppSettingsLogoUrl.sql` | Drop `AppSettings.LogoUrl` — logo is a fixed static asset |
 
-Next new script should be `021_...`.
+Next new script should be `022_...`.
 
 After schema changes, re-scaffold only domain tables (see root `README.md` for the exact `dotnet ef dbcontext scaffold` command). Include `WarehouseStockLots`, `ProjectItemLotAllocations`, `ProjectExpenses`, `ProjectItems.CostFromStock`, and `AppSettings`.
 
@@ -314,7 +319,7 @@ After schema changes, re-scaffold only domain tables (see root `README.md` for t
 | `AuthService` | Login/logout/me/change-password |
 | `UserManagementService` | Employee CRUD, roles, block/activate, reset password |
 | `ProjectReportService` | Dynamic PDF Akt generation using AppSettings |
-| `AppSettingsService` | Portal configuration (logo, currency, seller/payment info) |
+| `AppSettingsService` | Portal configuration (currency, seller/payment info) |
 
 Registered scoped in `ApplicationServiceCollectionExtensions`.
 

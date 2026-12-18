@@ -225,7 +225,6 @@ export interface AppSettings {
   phone: string
   address: string
   email: string
-  logoUrl: string | null
   currency: 'USD' | 'UAH' | 'EUR' | string
   updatedAt: string
 }

@@ -58,42 +58,6 @@ public class AppSettingsService
         return ToDto(entity);
     }
 
-    public async Task<string?> UpdateLogoAsync(string relativeUrl, CancellationToken ct = default)
-    {
-        if (string.IsNullOrWhiteSpace(relativeUrl))
-            throw new ValidationException("Шлях до логотипу обов'язковий.");
-
-        var entity = await _db.AppSettings.FirstOrDefaultAsync(s => s.Id == 1, ct);
-        if (entity is null)
-        {
-            entity = new AppSetting { Id = 1 };
-            _db.AppSettings.Add(entity);
-        }
-
-        var oldLogoUrl = entity.LogoUrl;
-        entity.LogoUrl = relativeUrl.Trim();
-        entity.UpdatedAt = DateTime.UtcNow;
-
-        await _db.SaveChangesAsync(ct);
-        return oldLogoUrl;
-    }
-
-    public async Task<string?> DeleteLogoAsync(CancellationToken ct = default)
-    {
-        var entity = await _db.AppSettings.FirstOrDefaultAsync(s => s.Id == 1, ct);
-        if (entity is null)
-        {
-            return null;
-        }
-
-        var oldLogoUrl = entity.LogoUrl;
-        entity.LogoUrl = null;
-        entity.UpdatedAt = DateTime.UtcNow;
-
-        await _db.SaveChangesAsync(ct);
-        return oldLogoUrl;
-    }
-
     private async Task<AppSetting> EnsureDefaultSettingsAsync(CancellationToken ct)
     {
         var existing = await _db.AppSettings.FirstOrDefaultAsync(s => s.Id == 1, ct);
@@ -111,7 +75,6 @@ public class AppSettingsService
             Phone = "068 66 96 774",
             Address = "селище Товсте, вул.С.Наливайка 67",
             Email = "sella.solarix@gmail.com",
-            LogoUrl = null,
             Currency = "USD",
             UpdatedAt = DateTime.UtcNow
         };
@@ -183,7 +146,6 @@ public class AppSettingsService
             setting.Phone,
             setting.Address,
             setting.Email,
-            setting.LogoUrl,
             setting.Currency,
             setting.UpdatedAt
         );
