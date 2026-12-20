@@ -593,6 +593,7 @@ public class ProjectService
             project.CreatedAt,
             project.UpdatedAt,
             project.Currency,
+            project.UseManualExchangeRates,
             Array.Empty<ProjectExchangeRateDto>(),
             project.ProjectCustomData
                 .OrderBy(c => c.Key)
@@ -688,6 +689,7 @@ public class ProjectService
             project.CreatedAt,
             project.UpdatedAt,
             project.Currency,
+            project.UseManualExchangeRates,
             project.ProjectExchangeRates
                 .OrderBy(r => r.FromCurrency)
                 .Select(r => new ProjectExchangeRateDto(

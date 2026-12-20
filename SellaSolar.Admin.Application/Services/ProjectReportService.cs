@@ -77,10 +77,12 @@ public class ProjectReportService
                 readiness.Message
                 ?? "Не всі матеріали закуплені та розподілені по партіях.");
 
-        // Fetch only missing rates; keep frozen values on regenerate.
+        // Fetch only missing Goverla rates; keep frozen values on regenerate.
+        // Manual mode skips Goverla and requires the admin-entered rates.
         await _projectCurrency.EnsureExchangeRatesAsync(projectId, forceRefresh: false, ct);
         project = await LoadProjectAsync(projectId, ct)
             ?? throw new NotFoundException("Project not found.");
+        EnsureManualRatesPresent(project);
 
         var settings = await _db.AppSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == 1, ct);
         var companyTitle = !string.IsNullOrWhiteSpace(settings?.CompanyName) ? settings.CompanyName : "SELLA SOLAR";
@@ -93,7 +95,12 @@ public class ProjectReportService
                 r => Currencies.Normalize(r.FromCurrency),
                 r => r.Rate,
                 StringComparer.OrdinalIgnoreCase);
-        var equivalent = BuildEquivalent(lines, projectCurrency, rates, project.ProjectExchangeRates);
+        var equivalent = BuildEquivalent(
+            lines,
+            projectCurrency,
+            rates,
+            project.ProjectExchangeRates,
+            project.UseManualExchangeRates);
         var generatedAt = DateTime.Now;
         var logoPath = ResolveLogoPath();
         var pdf = BuildPdf(
@@ -153,7 +160,8 @@ public class ProjectReportService
             Currencies.Normalize(currency),
             sampleLines.Sum(l => l.Total),
             Array.Empty<ReportRateLine>(),
-            IsSameAsLineCurrencies: true);
+            IsSameAsLineCurrencies: true,
+            UseManualExchangeRates: false);
         var pdf = BuildPdf(
             sampleProject,
             sampleLines,
@@ -272,7 +280,38 @@ public class ProjectReportService
                 blockingCurrency);
         }
 
+        if (project.UseManualExchangeRates && !string.IsNullOrWhiteSpace(project.Currency))
+        {
+            var projectCurrency = Currencies.Normalize(project.Currency);
+            var needed = ProjectCurrencyService.CollectNeededFromCurrencies(project, projectCurrency);
+            var saved = project.ProjectExchangeRates
+                .Select(r => Currencies.Normalize(r.FromCurrency))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (needed.Any(c => !saved.Contains(c)))
+            {
+                return new ProjectReportReadinessDto(
+                    false,
+                    "Увімкнено свій курс. Вкажіть курс для кожної валюти матеріалів, відмінної від валюти акту.",
+                    Array.Empty<ProjectReportBlockingItemDto>());
+            }
+        }
+
         return new ProjectReportReadinessDto(true, null, Array.Empty<ProjectReportBlockingItemDto>());
+    }
+
+    private static void EnsureManualRatesPresent(Project project)
+    {
+        if (!project.UseManualExchangeRates || string.IsNullOrWhiteSpace(project.Currency))
+            return;
+
+        var projectCurrency = Currencies.Normalize(project.Currency);
+        var needed = ProjectCurrencyService.CollectNeededFromCurrencies(project, projectCurrency);
+        var saved = project.ProjectExchangeRates
+            .Select(r => Currencies.Normalize(r.FromCurrency))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (needed.Any(c => !saved.Contains(c)))
+            throw new ValidationException(
+                "Увімкнено свій курс. Вкажіть курс для кожної валюти матеріалів, відмінної від валюти акту.");
     }
 
     private static IReadOnlyList<ReportLine> BuildLines(Project project, string projectCurrency)
@@ -315,7 +354,8 @@ public class ProjectReportService
         IReadOnlyList<ReportLine> lines,
         string projectCurrency,
         IReadOnlyDictionary<string, decimal> rates,
-        ICollection<ProjectExchangeRate> rateRows)
+        ICollection<ProjectExchangeRate> rateRows,
+        bool useManualExchangeRates)
     {
         var total = 0m;
         foreach (var line in lines)
@@ -347,7 +387,7 @@ public class ProjectReportService
             || lines.All(l =>
                 string.Equals(l.Currency, projectCurrency, StringComparison.OrdinalIgnoreCase));
 
-        return new ReportEquivalent(projectCurrency, total, rateLines, same);
+        return new ReportEquivalent(projectCurrency, total, rateLines, same, useManualExchangeRates);
     }
 
     private string? ResolveLogoPath()
@@ -606,11 +646,18 @@ public class ProjectReportService
                             ratesCol.Item().Text(text =>
                             {
                                 text.DefaultTextStyle(x => x.FontSize(8).Bold());
-                                text.Span("Курси валют (купівля, ");
-                                text.Span("Говерла")
-                                    .FontColor(Colors.Blue.Medium)
-                                    .Underline();
-                                text.Span("):");
+                                if (equivalent.UseManualExchangeRates)
+                                {
+                                    text.Span("Курси валют:");
+                                }
+                                else
+                                {
+                                    text.Span("Курси валют (купівля, ");
+                                    text.Span("Говерла")
+                                        .FontColor(Colors.Blue.Medium)
+                                        .Underline();
+                                    text.Span("):");
+                                }
                             });
                             foreach (var rate in equivalent.Rates)
                             {
@@ -728,5 +775,6 @@ public class ProjectReportService
         string ProjectCurrency,
         decimal TotalInProjectCurrency,
         IReadOnlyList<ReportRateLine> Rates,
-        bool IsSameAsLineCurrencies);
+        bool IsSameAsLineCurrencies,
+        bool UseManualExchangeRates);
 }

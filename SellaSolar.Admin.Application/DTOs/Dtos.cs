@@ -106,6 +106,7 @@ public record ProjectDetailDto(
     DateTime UpdatedAt,
     /// <summary>Report equivalent currency. Null until set (required to generate akt).</summary>
     string? Currency,
+    bool UseManualExchangeRates,
     IReadOnlyList<ProjectExchangeRateDto> ExchangeRates,
     IReadOnlyList<CustomDataDto> CustomData,
     IReadOnlyList<ProjectItemDto> Items,
@@ -140,6 +141,12 @@ public record UpdateProjectRequest(
 public record UpdateProjectCurrencyRequest(string? Currency);
 
 public record RefreshProjectExchangeRatesRequest(bool ForceRefresh = false);
+
+public record ManualExchangeRateInput(string FromCurrency, decimal Rate);
+
+public record SetManualExchangeRatesRequest(
+    bool UseManualExchangeRates,
+    IReadOnlyList<ManualExchangeRateInput>? Rates = null);
 
 public record UpdateProjectStatusRequest(string Status);
 

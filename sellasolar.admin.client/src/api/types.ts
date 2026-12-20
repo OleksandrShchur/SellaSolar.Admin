@@ -157,6 +157,7 @@ export interface ProjectDetail {
   updatedAt: string
   /** Report equivalent currency. Required before generating akt. */
   currency?: InventoryCurrency | string | null
+  useManualExchangeRates?: boolean
   exchangeRates: ProjectExchangeRate[]
   customData: CustomData[]
   items: ProjectItem[]

@@ -142,6 +142,8 @@ export function DetailFieldGrid({
 
 type DetailSectionProps = {
   title?: string
+  /** Right-side control aligned with the section title. */
+  action?: ReactNode
   children: ReactNode
   spacing?: number
   /** Top border separator. Set false for the first section in a stack. */
@@ -150,6 +152,7 @@ type DetailSectionProps = {
 
 export function DetailSection({
   title,
+  action,
   children,
   spacing = 1.75,
   divided = true,
@@ -162,15 +165,28 @@ export function DetailSection({
         borderTop: divided ? `1px solid ${brandColors.border}` : undefined,
       }}
     >
-      {title ? (
-        <Typography
-          variant="subtitle1"
-          fontWeight={800}
-          color="text.primary"
-          sx={{ letterSpacing: '-0.01em', pt: 0.5 }}
+      {title || action ? (
+        <Stack
+          direction="row"
+          alignItems="center"
+          justifyContent="space-between"
+          spacing={1.25}
+          sx={{ pt: 0.5 }}
         >
-          {title}
-        </Typography>
+          {title ? (
+            <Typography
+              variant="subtitle1"
+              fontWeight={800}
+              color="text.primary"
+              sx={{ letterSpacing: '-0.01em' }}
+            >
+              {title}
+            </Typography>
+          ) : (
+            <Box />
+          )}
+          {action}
+        </Stack>
       ) : null}
       {children}
     </Stack>

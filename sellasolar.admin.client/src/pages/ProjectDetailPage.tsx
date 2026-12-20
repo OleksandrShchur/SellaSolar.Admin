@@ -11,15 +11,16 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  Divider,
   FormControl,
   IconButton,
+  InputAdornment,
   InputLabel,
   Link,
   MenuItem,
   Select,
   Snackbar,
   Stack,
+  Switch,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
@@ -63,6 +64,7 @@ import {
   formatPhone,
   formatPhoneInput,
   getCurrencyLabel,
+  getCurrencySymbol,
   hasInvalidNumericChars,
   INVENTORY_CURRENCIES,
   inventoryLabels,
@@ -140,6 +142,148 @@ function materialCoverage(item: ProjectItem) {
   return { toOrder, unallocated }
 }
 
+function neededRateCurrencies(project: ProjectDetail): string[] {
+  const to = (project.currency ?? '').trim().toUpperCase()
+  if (!to) return []
+  const codes = new Set<string>()
+  for (const item of project.items) {
+    const from = (item.currency ?? '').trim().toUpperCase()
+    if (from && from !== to) codes.add(from)
+  }
+  for (const rate of project.exchangeRates ?? []) {
+    const from = rate.fromCurrency.trim().toUpperCase()
+    if (from && from !== to) codes.add(from)
+  }
+  return [...codes].sort()
+}
+
+function formatRateInput(rate: number): string {
+  return new Intl.NumberFormat('uk-UA', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+    useGrouping: false,
+  }).format(rate)
+}
+
+function parseRateInput(value: string): number | null {
+  const normalized = value.trim().replace(/\s/g, '').replace(',', '.')
+  if (!normalized) return null
+  const parsed = Number(normalized)
+  if (!Number.isFinite(parsed) || parsed <= 0) return null
+  return parsed
+}
+
+function draftsFromProject(project: ProjectDetail): Record<string, string> {
+  const drafts: Record<string, string> = {}
+  for (const code of neededRateCurrencies(project)) {
+    const rate = (project.exchangeRates ?? []).find(
+      (row) => row.fromCurrency.trim().toUpperCase() === code,
+    )
+    drafts[code] = rate ? formatRateInput(rate.rate) : ''
+  }
+  return drafts
+}
+
+function formatRateDisplay(rate: number): string {
+  return new Intl.NumberFormat('uk-UA', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+  }).format(rate)
+}
+
+function ratesAsOfLabel(project: ProjectDetail): string | null {
+  const dates = [
+    ...new Set(
+      (project.exchangeRates ?? [])
+        .map((rate) => formatDate(rate.rateDate))
+        .filter((value) => value && value !== '—'),
+    ),
+  ]
+  return dates.length === 1 ? dates[0] : null
+}
+
+function CurrencyFlag({ code }: { code?: string | null }) {
+  const currency = (code ?? '').toUpperCase()
+  const frameSx = {
+    width: 22,
+    height: 16,
+    borderRadius: '4px',
+    overflow: 'hidden',
+    display: 'inline-flex',
+    flexShrink: 0,
+    boxShadow: '0 0 0 1px rgba(21, 18, 14, 0.12)',
+  } as const
+
+  if (currency === 'UAH') {
+    return (
+      <Box component="span" sx={{ ...frameSx, flexDirection: 'column' }}>
+        <Box sx={{ flex: 1, bgcolor: '#0057B7' }} />
+        <Box sx={{ flex: 1, bgcolor: '#FFD700' }} />
+      </Box>
+    )
+  }
+
+  if (currency === 'EUR') {
+    return (
+      <Box
+        component="span"
+        sx={{
+          ...frameSx,
+          bgcolor: '#003399',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Box
+          sx={{
+            width: 8,
+            height: 8,
+            borderRadius: '50%',
+            border: '1.5px solid #FFCC00',
+          }}
+        />
+      </Box>
+    )
+  }
+
+  if (currency === 'USD') {
+    return (
+      <Box
+        component="span"
+        sx={{
+          ...frameSx,
+          background:
+            'repeating-linear-gradient(to bottom, #B22234 0 1.6px, #fff 1.6px 3.2px)',
+          position: 'relative',
+        }}
+      >
+        <Box
+          sx={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            width: 10,
+            height: 8.5,
+            bgcolor: '#3C3B6E',
+          }}
+        />
+      </Box>
+    )
+  }
+
+  return null
+}
+
+function CurrencyOptionLabel({ code }: { code?: string | null }) {
+  if (!code) return <>Не обрано</>
+  return (
+    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
+      <CurrencyFlag code={code} />
+      <Box component="span">{getCurrencyLabel(code)}</Box>
+    </Box>
+  )
+}
+
 const ADMIN_PROJECT_TABS = ['info', 'materials', 'expenses', 'workers', 'photos'] as const
 const WORKER_PROJECT_TABS = ['info', 'materials', 'photos'] as const
 
@@ -163,8 +307,8 @@ export default function ProjectDetailPage() {
 
   const projectTabs = canManageProject ? ADMIN_PROJECT_TABS : WORKER_PROJECT_TABS
   const tabLabels = canManageProject
-    ? ['Загальна інформація', 'Матеріали', 'Витрати', 'Працівники', 'Фото']
-    : ['Загальна інформація', 'Матеріали', 'Фото']
+    ? ['Основне', 'Матеріали', 'Витрати', 'Працівники', 'Фото']
+    : ['Основне', 'Матеріали', 'Фото']
 
   const [project, setProject] = useState<ProjectDetail | null>(null)
   const tab = tabIndexFromParam(searchParams.get('tab'), projectTabs)
@@ -216,6 +360,8 @@ export default function ProjectDetailPage() {
   const [customCurrency, setCustomCurrency] = useState<'' | InventoryCurrency>('')
   const [currencySaving, setCurrencySaving] = useState(false)
   const [ratesRefreshing, setRatesRefreshing] = useState(false)
+  const [ratesSaving, setRatesSaving] = useState(false)
+  const [rateDrafts, setRateDrafts] = useState<Record<string, string>>({})
 
   const [editItemOpen, setEditItemOpen] = useState(false)
   const [editingItemId, setEditingItemId] = useState<number | null>(null)
@@ -282,6 +428,14 @@ export default function ProjectDetailPage() {
     setProject(null)
     void load()
   }, [projectId, canManageProject])
+
+  useEffect(() => {
+    if (!project) {
+      setRateDrafts({})
+      return
+    }
+    setRateDrafts(draftsFromProject(project))
+  }, [project])
 
   useEffect(() => {
     return () => {
@@ -484,6 +638,65 @@ export default function ProjectDetailPage() {
     } finally {
       setRatesRefreshing(false)
     }
+  }
+
+  const saveOwnExchangeRates = async (current: ProjectDetail) => {
+    const codes = neededRateCurrencies(current)
+    const rates: { fromCurrency: string; rate: number }[] = []
+    for (const code of codes) {
+      const parsed = parseRateInput(rateDrafts[code] ?? '')
+      if (parsed == null) {
+        setError(inventoryLabels.ownExchangeRateInvalid)
+        return false
+      }
+      rates.push({ fromCurrency: code, rate: parsed })
+    }
+
+    setRatesSaving(true)
+    setError(null)
+    try {
+      const updated = await projectsApi.setManualExchangeRates(projectId, {
+        useManualExchangeRates: true,
+        rates,
+      })
+      setProject(updated)
+      return true
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не вдалося зберегти свій курс')
+      return false
+    } finally {
+      setRatesSaving(false)
+    }
+  }
+
+  const toggleOwnExchangeRates = async (enabled: boolean) => {
+    if (!project) return
+    setRatesSaving(true)
+    setError(null)
+    try {
+      const updated = await projectsApi.setManualExchangeRates(projectId, {
+        useManualExchangeRates: enabled,
+      })
+      setProject(updated)
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : enabled
+            ? 'Не вдалося увімкнути свій курс'
+            : 'Не вдалося повернути курси Говерли',
+      )
+    } finally {
+      setRatesSaving(false)
+    }
+  }
+
+  const finishCurrencyEditing = async () => {
+    if (project?.useManualExchangeRates) {
+      const saved = await saveOwnExchangeRates(project)
+      if (!saved) return
+    }
+    setCurrencySectionEditing(false)
   }
 
   const addItem = async () => {
@@ -1011,7 +1224,7 @@ export default function ProjectDetailPage() {
         <Box sx={{ p: panelPad }}>
           <TabPanel value={tab} index={0} direction={tabDirection}>
             <Stack spacing={3}>
-              <DetailSection title="Основне" divided={false}>
+              <DetailSection divided={false}>
                 <DetailFieldGrid columns={{ xs: 1, sm: 2 }}>
                   <DetailField fullWidth label="Адреса" value={project.address || '—'} />
                   <DetailField fullWidth label="Опис" value={project.description || '—'} />
@@ -1044,30 +1257,55 @@ export default function ProjectDetailPage() {
               </DetailSection>
 
               {canManageProject && (
-                <DetailSection title={inventoryLabels.projectCurrency}>
-                  <Stack spacing={2}>
-                    {currencySectionEditing ? (
-                      <Stack
-                        direction={{ xs: 'column', sm: 'row' }}
-                        spacing={1.25}
-                        alignItems={{ sm: 'flex-start' }}
+                <DetailSection
+                  title={inventoryLabels.projectCurrency}
+                  spacing={1}
+                  action={
+                    currencySectionEditing ? (
+                      <Button
+                        variant="contained"
+                        color="primary"
+                        size="small"
+                        disabled={ratesSaving}
+                        onClick={() => void finishCurrencyEditing()}
                       >
-                        <FormControl
-                          size="small"
-                          sx={{ minWidth: { xs: '100%', sm: 240 } }}
-                          disabled={currencySaving}
-                        >
+                        Готово
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="outlined"
+                        size="small"
+                        startIcon={<EditOutlinedIcon />}
+                        onClick={() => setCurrencySectionEditing(true)}
+                        sx={{ fontWeight: 700, bgcolor: brandColors.morningBg }}
+                      >
+                        Змінити
+                      </Button>
+                    )
+                  }
+                >
+                  <Stack spacing={2}>
+                    <Box>
+                      {currencySectionEditing ? (
+                        <FormControl fullWidth disabled={currencySaving}>
                           <Select
                             displayEmpty
                             value={(project.currency as InventoryCurrency | null | undefined) ?? ''}
-                            renderValue={renderInventoryCurrencySelectValue}
+                            renderValue={(selected) => (
+                              <CurrencyOptionLabel code={selected ? String(selected) : null} />
+                            )}
                             onChange={(e) =>
                               void saveProjectCurrency(e.target.value as '' | InventoryCurrency)
                             }
                             inputProps={{ 'aria-label': inventoryLabels.projectCurrency }}
                             sx={{
-                              bgcolor: brandColors.morningBg,
-                              fontWeight: 600,
+                              bgcolor: '#fff',
+                              '& .MuiSelect-select': {
+                                display: 'flex',
+                                alignItems: 'center',
+                                py: 1.5,
+                                minHeight: 'unset',
+                              },
                             }}
                           >
                             <MenuItem value="">
@@ -1075,46 +1313,12 @@ export default function ProjectDetailPage() {
                             </MenuItem>
                             {INVENTORY_CURRENCIES.map((c) => (
                               <MenuItem key={c.code} value={c.code}>
-                                {c.label}
+                                <CurrencyOptionLabel code={c.code} />
                               </MenuItem>
                             ))}
                           </Select>
                         </FormControl>
-                        <Button
-                          variant="outlined"
-                          color="primary"
-                          size="medium"
-                          disabled={!project.currency || ratesRefreshing || currencySaving}
-                          onClick={() => void refreshProjectRates()}
-                          sx={{
-                            alignSelf: { sm: 'stretch' },
-                            px: 2,
-                            fontWeight: 700,
-                            bgcolor: brandColors.morningBg,
-                          }}
-                        >
-                          {ratesRefreshing
-                            ? inventoryLabels.refreshingExchangeRates
-                            : inventoryLabels.refreshExchangeRates}
-                        </Button>
-                        <Button
-                          variant="text"
-                          size="medium"
-                          onClick={() => setCurrencySectionEditing(false)}
-                          sx={{ alignSelf: { sm: 'stretch' }, fontWeight: 700 }}
-                        >
-                          Готово
-                        </Button>
-                      </Stack>
-                    ) : (
-                      <Stack
-                        direction="row"
-                        spacing={1.25}
-                        alignItems="center"
-                        justifyContent="space-between"
-                        flexWrap="wrap"
-                        useFlexGap
-                      >
+                      ) : (
                         <Typography
                           sx={{
                             color: brandColors.slateInk,
@@ -1123,111 +1327,243 @@ export default function ProjectDetailPage() {
                             lineHeight: 1.5,
                           }}
                         >
-                          {project.currency
-                            ? getCurrencyLabel(project.currency)
-                            : 'Не обрано'}
+                          <CurrencyOptionLabel code={project.currency} />
                         </Typography>
-                        <Button
-                          variant="outlined"
-                          size="small"
-                          startIcon={<EditOutlinedIcon />}
-                          onClick={() => setCurrencySectionEditing(true)}
-                          sx={{ fontWeight: 700, bgcolor: brandColors.morningBg }}
+                      )}
+                    </Box>
+
+                    {currencySectionEditing && project.currency && (
+                      <Stack
+                        direction="row"
+                        alignItems="center"
+                        justifyContent="space-between"
+                        spacing={1.5}
+                      >
+                        <Typography
+                          sx={{
+                            fontWeight: 600,
+                            fontSize: '0.9875rem',
+                            color: brandColors.slateInk,
+                          }}
                         >
-                          Змінити
-                        </Button>
+                          {inventoryLabels.useOwnExchangeRates}
+                        </Typography>
+                        <Switch
+                          color="primary"
+                          checked={Boolean(project.useManualExchangeRates)}
+                          disabled={ratesSaving || currencySaving || ratesRefreshing}
+                          onChange={(_, checked) => void toggleOwnExchangeRates(checked)}
+                          inputProps={{ 'aria-label': inventoryLabels.useOwnExchangeRates }}
+                        />
                       </Stack>
                     )}
 
-                    <Box
-                      sx={{
-                        pt: 2,
-                        pr: 2,
-                        pb: 2,
-                        pl: 2,
-                        borderRadius: 2,
-                        border: '1.5px solid',
-                        borderColor: brandColors.borderStrong,
-                        bgcolor: brandColors.morningBg,
-                        boxSizing: 'border-box',
-                      }}
-                    >
+                    <Box>
                       <Typography
-                        variant="overline"
-                        component="div"
                         sx={{
-                          m: 0,
-                          mb: 1.25,
-                          lineHeight: 1.35,
+                          mb: 0.75,
                           color: brandColors.textMuted,
-                          letterSpacing: '0.06em',
-                          fontWeight: 700,
+                          fontWeight: 600,
+                          fontSize: '0.8125rem',
+                          lineHeight: 1.35,
                         }}
                       >
-                        {inventoryLabels.exchangeRatesPrefix}
-                        <Link
-                          href="https://goverla.ua/"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          underline="always"
-                          sx={{
-                            color: 'inherit',
-                            fontWeight: 800,
-                            '&:hover': { color: 'primary.dark' },
-                          }}
-                        >
-                          {inventoryLabels.exchangeRatesGoverla}
-                        </Link>
-                        {inventoryLabels.exchangeRatesSuffix}
+                        {inventoryLabels.exchangeRatesTitle}
                       </Typography>
-                      {(project.exchangeRates ?? []).length === 0 ? (
-                        <Typography variant="body2" sx={{ color: brandColors.textSecondary }}>
-                          {inventoryLabels.noExchangeRates}
-                        </Typography>
-                      ) : (
+                      <Box
+                        sx={{
+                          p: { xs: 1.5, sm: 2 },
+                          borderRadius: 2,
+                          border: '1.5px solid',
+                          borderColor: 'divider',
+                          bgcolor: 'rgba(243, 235, 220, 0.45)',
+                          boxSizing: 'border-box',
+                        }}
+                      >
                         <Stack
-                          direction={{ xs: 'column', sm: 'row' }}
-                          spacing={{ xs: 1.5, sm: 2.5 }}
-                          divider={
-                            <Divider
-                              orientation="vertical"
-                              flexItem
-                              sx={{
-                                display: { xs: 'none', sm: 'block' },
-                                borderColor: brandColors.borderStrong,
-                              }}
-                            />
-                          }
+                          direction="row"
+                          alignItems="baseline"
+                          justifyContent="space-between"
+                          spacing={1.5}
+                          sx={{ mb: 1.5 }}
                         >
-                          {(project.exchangeRates ?? []).map((rate) => (
-                            <Box key={rate.fromCurrency} sx={{ minWidth: 0 }}>
-                              <Typography
-                                sx={{
-                                  fontWeight: 800,
-                                  fontSize: '1.05rem',
-                                  color: brandColors.slateInk,
-                                  letterSpacing: '-0.01em',
-                                  fontVariantNumeric: 'tabular-nums',
-                                }}
-                              >
-                                1 {rate.fromCurrency} ={' '}
-                                {new Intl.NumberFormat('uk-UA', {
-                                  minimumFractionDigits: 2,
-                                  maximumFractionDigits: 4,
-                                }).format(rate.rate)}{' '}
-                                {project.currency}
-                              </Typography>
-                              <Typography
-                                variant="body2"
-                                sx={{ mt: 0.25, color: brandColors.textMuted, fontWeight: 500 }}
-                              >
-                                станом на {formatDate(rate.rateDate)}
-                              </Typography>
-                            </Box>
-                          ))}
+                          <Typography fontWeight={700} color="text.primary">
+                            {project.useManualExchangeRates ? (
+                              inventoryLabels.ownRatesTitle
+                            ) : (
+                              <>
+                                <Link
+                                  href="https://goverla.ua/"
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  underline="hover"
+                                  sx={{ color: 'inherit', fontWeight: 700 }}
+                                >
+                                  {inventoryLabels.exchangeRatesGoverla}
+                                </Link>
+                                {inventoryLabels.exchangeRatesSuffix}
+                              </>
+                            )}
+                          </Typography>
+                          {ratesAsOfLabel(project) && (
+                            <Typography
+                              variant="body2"
+                              sx={{ color: brandColors.textMuted, whiteSpace: 'nowrap' }}
+                            >
+                              станом на {ratesAsOfLabel(project)}
+                            </Typography>
+                          )}
                         </Stack>
-                      )}
+
+                        {currencySectionEditing && project.useManualExchangeRates ? (
+                          neededRateCurrencies(project).length === 0 ? (
+                            <Typography variant="body2" sx={{ color: brandColors.textSecondary }}>
+                              {inventoryLabels.noManualExchangeRates}
+                            </Typography>
+                          ) : (
+                            <Box
+                              sx={{
+                                display: 'grid',
+                                gap: 1.5,
+                                gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+                              }}
+                            >
+                              {neededRateCurrencies(project).map((code) => {
+                                const saved = (project.exchangeRates ?? []).find(
+                                  (row) => row.fromCurrency.trim().toUpperCase() === code,
+                                )
+                                const sharedDate = ratesAsOfLabel(project)
+                                return (
+                                  <Box key={code} sx={{ minWidth: 0 }}>
+                                    <Typography
+                                      sx={{
+                                        mb: 0.75,
+                                        color: brandColors.textMuted,
+                                        fontWeight: 600,
+                                        fontSize: '0.8125rem',
+                                        lineHeight: 1.35,
+                                      }}
+                                    >
+                                      1 {code} → {project.currency}
+                                    </Typography>
+                                    <TextField
+                                      fullWidth
+                                      value={rateDrafts[code] ?? ''}
+                                      disabled={ratesSaving}
+                                      onChange={(e) =>
+                                        setRateDrafts((prev) => ({
+                                          ...prev,
+                                          [code]: e.target.value,
+                                        }))
+                                      }
+                                      inputMode="decimal"
+                                      inputProps={{
+                                        'aria-label': `1 ${code} → ${project.currency}`,
+                                      }}
+                                      helperText={
+                                        !saved
+                                          ? 'Введіть курс'
+                                          : sharedDate
+                                            ? undefined
+                                            : `станом на ${formatDate(saved.rateDate)}`
+                                      }
+                                      InputProps={{
+                                        endAdornment: (
+                                          <InputAdornment position="end">
+                                            {getCurrencySymbol(project.currency)}
+                                          </InputAdornment>
+                                        ),
+                                      }}
+                                      sx={{
+                                        '& .MuiOutlinedInput-root': {
+                                          bgcolor: '#fff',
+                                        },
+                                        '& .MuiOutlinedInput-input': {
+                                          py: 1.5,
+                                        },
+                                        '& .MuiInputAdornment-root': {
+                                          color: brandColors.textMuted,
+                                        },
+                                      }}
+                                    />
+                                  </Box>
+                                )
+                              })}
+                            </Box>
+                          )
+                        ) : (project.exchangeRates ?? []).length === 0 ? (
+                          <Typography variant="body2" sx={{ color: brandColors.textSecondary }}>
+                            {inventoryLabels.noExchangeRates}
+                          </Typography>
+                        ) : (
+                          <Box
+                            sx={{
+                              display: 'grid',
+                              gap: 1.5,
+                              gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+                            }}
+                          >
+                            {[...(project.exchangeRates ?? [])]
+                              .sort((a, b) => a.fromCurrency.localeCompare(b.fromCurrency))
+                              .map((rate) => (
+                              <Box key={rate.fromCurrency} sx={{ minWidth: 0 }}>
+                                <Typography
+                                  sx={{
+                                    mb: 0.5,
+                                    color: brandColors.textMuted,
+                                    fontWeight: 600,
+                                    fontSize: '0.8125rem',
+                                    lineHeight: 1.35,
+                                  }}
+                                >
+                                  1 {rate.fromCurrency} → {project.currency}
+                                </Typography>
+                                <Typography
+                                  sx={{
+                                    fontWeight: 700,
+                                    fontSize: '0.9875rem',
+                                    color: brandColors.slateInk,
+                                    fontVariantNumeric: 'tabular-nums',
+                                  }}
+                                >
+                                  {formatRateDisplay(rate.rate)}{' '}
+                                  <Box
+                                    component="span"
+                                    sx={{ color: brandColors.textMuted, fontWeight: 600 }}
+                                  >
+                                    {getCurrencySymbol(project.currency)}
+                                  </Box>
+                                </Typography>
+                                {!ratesAsOfLabel(project) && (
+                                  <Typography
+                                    variant="body2"
+                                    sx={{ mt: 0.25, color: brandColors.textMuted }}
+                                  >
+                                    станом на {formatDate(rate.rateDate)}
+                                  </Typography>
+                                )}
+                              </Box>
+                            ))}
+                          </Box>
+                        )}
+                      </Box>
                     </Box>
+
+                    {currencySectionEditing &&
+                      project.currency &&
+                      !project.useManualExchangeRates && (
+                        <Button
+                          variant="outlined"
+                          size="small"
+                          disabled={ratesRefreshing || currencySaving || ratesSaving}
+                          onClick={() => void refreshProjectRates()}
+                          sx={{ alignSelf: 'flex-start' }}
+                        >
+                          {ratesRefreshing
+                            ? inventoryLabels.refreshingExchangeRates
+                            : inventoryLabels.refreshExchangeRates}
+                        </Button>
+                      )}
                   </Stack>
                 </DetailSection>
               )}
