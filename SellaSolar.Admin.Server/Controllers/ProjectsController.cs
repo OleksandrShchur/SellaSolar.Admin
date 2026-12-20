@@ -160,6 +160,28 @@ public class ProjectsController : ControllerBase
         }
     }
 
+    [HttpPut("{id:int}/exchange-rates/manual")]
+    public async Task<ActionResult<ProjectDetailDto>> SetManualExchangeRates(
+        int id,
+        [FromBody] SetManualExchangeRatesRequest request,
+        CancellationToken ct)
+    {
+        try
+        {
+            await _projectCurrency.SetManualExchangeRatesAsync(id, request, ct);
+            var detail = await _projects.GetByIdAsync(id, ct);
+            return detail is null ? NotFound() : Ok(detail);
+        }
+        catch (NotFoundException)
+        {
+            return NotFound();
+        }
+        catch (ValidationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
     [HttpPost("{id:int}/exchange-rates/refresh")]
     public async Task<ActionResult<ProjectDetailDto>> RefreshExchangeRates(
         int id,

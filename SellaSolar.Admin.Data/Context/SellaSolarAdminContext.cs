@@ -56,6 +56,7 @@ public partial class SellaSolarAdminContext : DbContext
         {
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_Projects_CreatedAt");
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_Projects_UpdatedAt");
+            entity.Property(e => e.UseManualExchangeRates).HasDefaultValue(false, "DF_Projects_UseManualExchangeRates");
         });
 
         modelBuilder.Entity<ProjectExchangeRate>(entity =>

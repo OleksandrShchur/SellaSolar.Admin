@@ -156,6 +156,13 @@ export const projectsApi = {
     apiSend<ProjectDetail>(`/api/projects/${id}/exchange-rates/refresh`, 'POST', {
       forceRefresh,
     }),
+  setManualExchangeRates: (
+    id: number,
+    body: {
+      useManualExchangeRates: boolean
+      rates?: { fromCurrency: string; rate: number }[]
+    },
+  ) => apiSend<ProjectDetail>(`/api/projects/${id}/exchange-rates/manual`, 'PUT', body),
 }
 
 export const warehouseApi = {

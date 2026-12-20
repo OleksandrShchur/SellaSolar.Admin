@@ -28,8 +28,14 @@ BEGIN
         CreatedAt       DATETIME2       NOT NULL CONSTRAINT DF_Projects_CreatedAt DEFAULT (SYSUTCDATETIME()),
         UpdatedAt       DATETIME2       NOT NULL CONSTRAINT DF_Projects_UpdatedAt DEFAULT (SYSUTCDATETIME()),
         Currency        NVARCHAR(10)    NULL,
+        UseManualExchangeRates BIT     NOT NULL CONSTRAINT DF_Projects_UseManualExchangeRates DEFAULT (0),
         CONSTRAINT CK_Projects_Currency CHECK (Currency IS NULL OR Currency IN (N'USD', N'UAH', N'EUR'))
     )
+END
+
+IF COL_LENGTH(N'dbo.Projects', N'UseManualExchangeRates') IS NULL
+BEGIN
+    ALTER TABLE dbo.Projects ADD UseManualExchangeRates BIT NOT NULL CONSTRAINT DF_Projects_UseManualExchangeRates DEFAULT (0)
 END
 
 IF OBJECT_ID(N'dbo.ProjectExchangeRates', N'U') IS NULL
@@ -43,14 +49,108 @@ BEGIN
         RateDate DATETIME2 NOT NULL,
         FetchedAt DATETIME2 NOT NULL CONSTRAINT DF_ProjectExchangeRates_FetchedAt DEFAULT (SYSUTCDATETIME()),
         Source NVARCHAR(50) NOT NULL CONSTRAINT DF_ProjectExchangeRates_Source DEFAULT (N'Goverla'),
+        GoverlaRate DECIMAL(18, 8) NULL,
+        GoverlaRateDate DATETIME2 NULL,
+        GoverlaFetchedAt DATETIME2 NULL,
+        ManualRate DECIMAL(18, 8) NULL,
+        ManualRateDate DATETIME2 NULL,
+        ManualFetchedAt DATETIME2 NULL,
         CONSTRAINT FK_ProjectExchangeRates_Projects
             FOREIGN KEY (ProjectId) REFERENCES dbo.Projects (Id) ON DELETE CASCADE,
         CONSTRAINT UQ_ProjectExchangeRates_Project_From UNIQUE (ProjectId, FromCurrency),
         CONSTRAINT CK_ProjectExchangeRates_FromCurrency
             CHECK (FromCurrency IN (N'USD', N'UAH', N'EUR')),
-        CONSTRAINT CK_ProjectExchangeRates_Rate CHECK (Rate > 0)
+        CONSTRAINT CK_ProjectExchangeRates_Rate CHECK (Rate > 0),
+        CONSTRAINT CK_ProjectExchangeRates_GoverlaRate CHECK (GoverlaRate IS NULL OR GoverlaRate > 0),
+        CONSTRAINT CK_ProjectExchangeRates_ManualRate CHECK (ManualRate IS NULL OR ManualRate > 0)
     )
     CREATE INDEX IX_ProjectExchangeRates_ProjectId ON dbo.ProjectExchangeRates (ProjectId)
+END
+
+IF COL_LENGTH(N'dbo.ProjectExchangeRates', N'GoverlaRate') IS NULL
+BEGIN
+    ALTER TABLE dbo.ProjectExchangeRates ADD GoverlaRate DECIMAL(18, 8) NULL
+END
+
+IF COL_LENGTH(N'dbo.ProjectExchangeRates', N'GoverlaRateDate') IS NULL
+BEGIN
+    ALTER TABLE dbo.ProjectExchangeRates ADD GoverlaRateDate DATETIME2 NULL
+END
+
+IF COL_LENGTH(N'dbo.ProjectExchangeRates', N'GoverlaFetchedAt') IS NULL
+BEGIN
+    ALTER TABLE dbo.ProjectExchangeRates ADD GoverlaFetchedAt DATETIME2 NULL
+END
+
+IF COL_LENGTH(N'dbo.ProjectExchangeRates', N'GoverlaRate') IS NOT NULL
+   AND NOT EXISTS (
+        SELECT 1
+        FROM sys.check_constraints
+        WHERE name = N'CK_ProjectExchangeRates_GoverlaRate'
+          AND parent_object_id = OBJECT_ID(N'dbo.ProjectExchangeRates')
+   )
+BEGIN
+    EXEC(N'
+        ALTER TABLE dbo.ProjectExchangeRates WITH CHECK
+        ADD CONSTRAINT CK_ProjectExchangeRates_GoverlaRate
+        CHECK (GoverlaRate IS NULL OR GoverlaRate > 0)
+    ')
+END
+
+IF COL_LENGTH(N'dbo.ProjectExchangeRates', N'GoverlaRate') IS NOT NULL
+BEGIN
+    EXEC(N'
+        UPDATE dbo.ProjectExchangeRates
+        SET
+            GoverlaRate = Rate,
+            GoverlaRateDate = RateDate,
+            GoverlaFetchedAt = FetchedAt
+        WHERE Source = N''Goverla''
+          AND GoverlaRate IS NULL
+    ')
+END
+
+IF COL_LENGTH(N'dbo.ProjectExchangeRates', N'ManualRate') IS NULL
+BEGIN
+    ALTER TABLE dbo.ProjectExchangeRates ADD ManualRate DECIMAL(18, 8) NULL
+END
+
+IF COL_LENGTH(N'dbo.ProjectExchangeRates', N'ManualRateDate') IS NULL
+BEGIN
+    ALTER TABLE dbo.ProjectExchangeRates ADD ManualRateDate DATETIME2 NULL
+END
+
+IF COL_LENGTH(N'dbo.ProjectExchangeRates', N'ManualFetchedAt') IS NULL
+BEGIN
+    ALTER TABLE dbo.ProjectExchangeRates ADD ManualFetchedAt DATETIME2 NULL
+END
+
+IF COL_LENGTH(N'dbo.ProjectExchangeRates', N'ManualRate') IS NOT NULL
+   AND NOT EXISTS (
+        SELECT 1
+        FROM sys.check_constraints
+        WHERE name = N'CK_ProjectExchangeRates_ManualRate'
+          AND parent_object_id = OBJECT_ID(N'dbo.ProjectExchangeRates')
+   )
+BEGIN
+    EXEC(N'
+        ALTER TABLE dbo.ProjectExchangeRates WITH CHECK
+        ADD CONSTRAINT CK_ProjectExchangeRates_ManualRate
+        CHECK (ManualRate IS NULL OR ManualRate > 0)
+    ')
+END
+
+IF COL_LENGTH(N'dbo.ProjectExchangeRates', N'ManualRate') IS NOT NULL
+BEGIN
+    EXEC(N'
+        UPDATE dbo.ProjectExchangeRates
+        SET
+            ManualRate = Rate,
+            ManualRateDate = RateDate,
+            ManualFetchedAt = FetchedAt
+        WHERE Source = N''Manual''
+          AND ManualRate IS NULL
+    ')
 END
 
 IF OBJECT_ID(N'dbo.ProjectPhotos', N'U') IS NULL

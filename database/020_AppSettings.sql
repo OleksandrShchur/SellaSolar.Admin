@@ -19,17 +19,17 @@ BEGIN
     CREATE TABLE dbo.AppSettings
     (
         Id INT NOT NULL CONSTRAINT PK_AppSettings PRIMARY KEY DEFAULT 1,
-        CompanyName NVARCHAR(200) NOT NULL CONSTRAINT DF_AppSettings_CompanyName DEFAULT N'SELLA SOLAR',
-        SellerName NVARCHAR(200) NOT NULL CONSTRAINT DF_AppSettings_SellerName DEFAULT N'ФОП Карлічук Я.В.',
-        BankName NVARCHAR(200) NOT NULL CONSTRAINT DF_AppSettings_BankName DEFAULT N'АТ «УНІВЕРСАЛ БАНК»',
-        Iban NVARCHAR(50) NOT NULL CONSTRAINT DF_AppSettings_Iban DEFAULT N'UA233220010000026000350064724',
-        Edrpou NVARCHAR(20) NOT NULL CONSTRAINT DF_AppSettings_Edrpou DEFAULT N'3695303673',
-        Mfo NVARCHAR(20) NOT NULL CONSTRAINT DF_AppSettings_Mfo DEFAULT N'322001',
-        Phone NVARCHAR(50) NOT NULL CONSTRAINT DF_AppSettings_Phone DEFAULT N'068 66 96 774',
-        Address NVARCHAR(500) NOT NULL CONSTRAINT DF_AppSettings_Address DEFAULT N'селище Товсте, вул.С.Наливайка 67',
-        Email NVARCHAR(200) NOT NULL CONSTRAINT DF_AppSettings_Email DEFAULT N'sella.solarix@gmail.com',
+        CompanyName NVARCHAR(200) NOT NULL CONSTRAINT DF_AppSettings_CompanyName DEFAULT '',
+        SellerName NVARCHAR(200) NOT NULL CONSTRAINT DF_AppSettings_SellerName DEFAULT '',
+        BankName NVARCHAR(200) NOT NULL CONSTRAINT DF_AppSettings_BankName DEFAULT '',
+        Iban NVARCHAR(50) NOT NULL CONSTRAINT DF_AppSettings_Iban DEFAULT '',
+        Edrpou NVARCHAR(20) NOT NULL CONSTRAINT DF_AppSettings_Edrpou DEFAULT '',
+        Mfo NVARCHAR(20) NOT NULL CONSTRAINT DF_AppSettings_Mfo DEFAULT '',
+        Phone NVARCHAR(50) NOT NULL CONSTRAINT DF_AppSettings_Phone DEFAULT '',
+        Address NVARCHAR(500) NOT NULL CONSTRAINT DF_AppSettings_Address DEFAULT '',
+        Email NVARCHAR(200) NOT NULL CONSTRAINT DF_AppSettings_Email DEFAULT '',
         LogoUrl NVARCHAR(500) NULL,
-        Currency NVARCHAR(10) NOT NULL CONSTRAINT DF_AppSettings_Currency DEFAULT N'USD',
+        Currency NVARCHAR(10) NOT NULL CONSTRAINT DF_AppSettings_Currency DEFAULT '',
         UpdatedAt DATETIME2 NOT NULL CONSTRAINT DF_AppSettings_UpdatedAt DEFAULT (SYSUTCDATETIME()),
         CONSTRAINT CK_AppSettings_SingleRow CHECK (Id = 1)
     )

@@ -45,6 +45,9 @@ public partial class Project
     [StringLength(10)]
     public string? Currency { get; set; }
 
+    /// <summary>When true, akt conversion uses admin-entered rates instead of Goverla.</summary>
+    public bool UseManualExchangeRates { get; set; }
+
     [InverseProperty("Project")]
     public virtual ICollection<ProjectExchangeRate> ProjectExchangeRates { get; set; } = new List<ProjectExchangeRate>();
 

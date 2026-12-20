@@ -126,10 +126,20 @@ export interface ProjectExpense {
   updatedAt: string
 }
 
+/** Why a material blocks akt generation. */
+export type ProjectReportBlockingReason = 'allocation' | 'sellPrice' | 'currency'
+
+export interface ProjectReportBlockingItem {
+  name: string
+  projectItemId: number
+  warehouseItemId?: number | null
+  reason: ProjectReportBlockingReason
+}
+
 export interface ProjectReportReadiness {
   canGenerate: boolean
   message?: string | null
-  blockingItems: string[]
+  blockingItems: ProjectReportBlockingItem[]
 }
 
 export interface ProjectDetail {
@@ -147,6 +157,7 @@ export interface ProjectDetail {
   updatedAt: string
   /** Report equivalent currency. Required before generating akt. */
   currency?: InventoryCurrency | string | null
+  useManualExchangeRates?: boolean
   exchangeRates: ProjectExchangeRate[]
   customData: CustomData[]
   items: ProjectItem[]
