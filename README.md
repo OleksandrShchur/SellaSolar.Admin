@@ -171,7 +171,7 @@ Drop unused Identity email/2FA columns: `database/008_DropUnusedIdentityColumns.
 ## Frontend screens
 
 - **Вхід** — phone/password, Ukrainian UI
-- **Проекти** — list (status/search), create, detail tabs: Загальна інформація / Матеріали / Працівники / Фото
+- **Проекти** — list (status/search), create, detail tabs: Основне / Матеріали / Працівники / Фото
 - **Склад** — CRUD, low-stock filter, detail shows projects using the item
 - **Співробітники** (Admin) — unified users/workers: roles, phone as login, block/unblock, reset password; worker type when role = Worker
 - **Мої завдання** (Worker) — projects assigned to the logged-in user
