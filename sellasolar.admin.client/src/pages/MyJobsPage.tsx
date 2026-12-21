@@ -11,7 +11,7 @@ import {
 import { Link as RouterLink } from 'react-router-dom'
 import { projectsApi } from '../api'
 import type { ProjectListItem } from '../api/types'
-import { formatDate } from '../utils/labels'
+import { formatProjectPeriod } from '../utils/labels'
 import { ProjectStatusChip } from '../components/StatusChips'
 import { surfaceSx, panelPad } from '../components/DetailPanel'
 import { JobListSkeleton } from '../components/PageSkeletons'
@@ -78,7 +78,7 @@ export default function MyJobsPage() {
                             {row.name}
                           </Typography>
                         }
-                        secondary={`${row.address} · ${row.customerName} · з ${formatDate(row.startDate)}`}
+                        secondary={`${row.address} · ${row.customerName} · ${formatProjectPeriod(row.startDate, row.endDate, row.status)}`}
                       />
                       <ProjectStatusChip status={row.status} />
                     </ListItemButton>

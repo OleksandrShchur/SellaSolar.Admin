@@ -55,6 +55,17 @@ export const formatDate = (value?: string | null) => {
   return new Date(value).toLocaleDateString('uk-UA')
 }
 
+/** Project period: `з date по date` when finished, `з date` while unfinished. */
+export const formatProjectPeriod = (
+  startDate?: string | null,
+  endDate?: string | null,
+  status?: string | null,
+) => {
+  if (!startDate) return endDate && status === 'Completed' ? `по ${formatDate(endDate)}` : '—'
+  if (status !== 'Completed' || !endDate) return `з ${formatDate(startDate)}`
+  return `з ${formatDate(startDate)} по ${formatDate(endDate)}`
+}
+
 export const formatDateTime = (value?: string | null) => {
   if (!value) return '—'
   return new Date(value).toLocaleString('uk-UA', {

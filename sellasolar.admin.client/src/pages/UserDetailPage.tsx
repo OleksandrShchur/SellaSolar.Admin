@@ -43,7 +43,7 @@ import {
   digitsOnly,
   formatCardNumber,
   formatCardNumberInput,
-  formatDate,
+  formatProjectPeriod,
   formatPhone,
   formatPhoneInput,
   hasInvalidNumericChars,
@@ -76,12 +76,8 @@ const toggleButtonSx = {
 } as const
 
 function projectDatesSecondary(row: AssignedProjectListItem) {
-  const start = formatDate(row.startDate)
-  const end = formatDate(row.endDate)
-  if (row.startDate && row.endDate) return `з ${start} · до ${end}`
-  if (row.startDate) return `з ${start}`
-  if (row.endDate) return `до ${end}`
-  return null
+  if (!row.startDate && !row.endDate) return null
+  return formatProjectPeriod(row.startDate, row.endDate, row.status)
 }
 
 function PhoneLink({ phone }: { phone?: string | null }) {

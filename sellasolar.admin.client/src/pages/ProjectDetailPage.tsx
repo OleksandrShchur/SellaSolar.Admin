@@ -274,6 +274,46 @@ function CurrencyFlag({ code }: { code?: string | null }) {
   return null
 }
 
+function ProjectPeriodText({
+  startDate,
+  endDate,
+  status,
+}: {
+  startDate?: string | null
+  endDate?: string | null
+  status?: string | null
+}) {
+  const prep = (word: string) => (
+    <Box component="span" sx={{ fontWeight: 400 }}>
+      {word}
+    </Box>
+  )
+
+  if (!startDate) {
+    return endDate && status === 'Completed' ? (
+      <>
+        {prep('по')} {formatDate(endDate)}
+      </>
+    ) : (
+      '—'
+    )
+  }
+
+  if (status !== 'Completed' || !endDate) {
+    return (
+      <>
+        {prep('з')} {formatDate(startDate)}
+      </>
+    )
+  }
+
+  return (
+    <>
+      {prep('з')} {formatDate(startDate)} {prep('по')} {formatDate(endDate)}
+    </>
+  )
+}
+
 function CurrencyOptionLabel({ code }: { code?: string | null }) {
   if (!code) return <>Не обрано</>
   return (
@@ -1253,10 +1293,15 @@ export default function ProjectDetailPage() {
 
               <DetailSection title="Терміни">
                 <DetailFieldGrid columns={{ xs: 1, sm: 2 }}>
-                  <DetailField label="Початок" value={formatDate(project.startDate)} />
-                  <DetailField label="Кінець" value={formatDate(project.endDate)} />
-                  <DetailField label="Створено" value={formatDateTime(project.createdAt)} />
-                  <DetailField label="Оновлено" value={formatDateTime(project.updatedAt)} />
+                  <DetailField fullWidth label="Період">
+                    <ProjectPeriodText
+                      startDate={project.startDate}
+                      endDate={project.endDate}
+                      status={project.status}
+                    />
+                  </DetailField>
+                  <DetailField label="Створено" value={formatDate(project.createdAt)} />
+                  <DetailField label="Оновлено" value={formatDate(project.updatedAt)} />
                 </DetailFieldGrid>
               </DetailSection>
 
