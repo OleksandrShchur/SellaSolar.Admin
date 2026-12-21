@@ -31,6 +31,7 @@ import {
 import DeleteIcon from '@mui/icons-material/Delete'
 import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
+import AddIcon from '@mui/icons-material/Add'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import DownloadIcon from '@mui/icons-material/Download'
 import IosShareIcon from '@mui/icons-material/IosShare'
@@ -1331,9 +1332,23 @@ export default function ProjectDetailPage() {
                         size="small"
                         startIcon={<EditOutlinedIcon />}
                         onClick={() => setCurrencySectionEditing(true)}
-                        sx={{ fontWeight: 700, bgcolor: brandColors.morningBg }}
+                        aria-label="Змінити"
+                        sx={{
+                          fontWeight: 700,
+                          bgcolor: brandColors.morningBg,
+                          ...(!isSmUp
+                            ? {
+                                minWidth: 36,
+                                minHeight: 36,
+                                px: 1.25,
+                                py: 0.75,
+                                '& .MuiButton-startIcon': { m: 0 },
+                                '& .MuiSvgIcon-root': { fontSize: 20 },
+                              }
+                            : null),
+                        }}
                       >
-                        Змінити
+                        {isSmUp ? 'Змінити' : null}
                       </Button>
                     )
                   }
@@ -1654,12 +1669,23 @@ export default function ProjectDetailPage() {
 
           <TabPanel value={tab} index={1} direction={tabDirection}>
             <Stack direction="row" justifyContent="space-between" mb={2} alignItems="center" gap={1}>
-              <Typography variant="subtitle1" fontWeight={800} sx={{ letterSpacing: '-0.01em' }}>
+              <Typography
+                variant="subtitle1"
+                fontWeight={800}
+                sx={{ letterSpacing: '-0.01em', minWidth: 0 }}
+              >
                 Матеріали проекту
               </Typography>
               {canManageProject && project.status !== 'Completed' && (
-                <Button variant="contained" color="primary" onClick={() => void openAddItem()}>
-                  Додати матеріал
+                <Button
+                  variant="contained"
+                  color="primary"
+                  size={isSmUp ? 'medium' : 'small'}
+                  onClick={() => void openAddItem()}
+                  aria-label="Додати матеріал"
+                  sx={!isSmUp ? { minWidth: 0, px: 1, flexShrink: 0 } : undefined}
+                >
+                  {isSmUp ? 'Додати матеріал' : <AddIcon />}
                 </Button>
               )}
             </Stack>
