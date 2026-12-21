@@ -46,7 +46,7 @@ import {
   statusLabel,
 } from '../utils/labels'
 import AddFab from '../components/AddFab'
-import { surfaceSx, panelPad, dataGridSx } from '../components/DetailPanel'
+import { surfaceSx, panelPad, nestedCardPad, dataGridSx } from '../components/DetailPanel'
 import { CardListSkeleton } from '../components/PageSkeletons'
 import RowActionsMenu, { type RowActionItem } from '../components/RowActionsMenu'
 import { AnimatePresence, AnimatedList, AnimatedListItem } from '../motion/AnimatedList'
@@ -547,7 +547,7 @@ export default function WarehousePage() {
                     key={req.projectItemId}
                     sx={{
                       py: 1,
-                      px: 1.5,
+                      px: nestedCardPad,
                       borderRadius: 1.5,
                       borderLeft: '3px solid',
                       borderLeftColor: 'error.main',
@@ -629,7 +629,7 @@ export default function WarehousePage() {
                         }}
                       >
                         <CardActionArea onClick={() => navigate(`/warehouse/${row.id}`)}>
-                          <CardContent sx={{ '&:last-child': { pb: 2 } }}>
+                          <CardContent sx={{ '&:last-child': { pb: nestedCardPad } }}>
                             <Typography fontWeight={700} noWrap>
                               {row.name}
                             </Typography>

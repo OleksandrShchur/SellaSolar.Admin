@@ -45,7 +45,7 @@ import {
   renderInventoryCurrencySelectValue,
 } from '../utils/labels'
 import ConfirmDialog from '../components/ConfirmDialog'
-import { DetailField, DetailFieldGrid, DetailPanel } from '../components/DetailPanel'
+import { DetailField, DetailFieldGrid, DetailPanel, nestedCardPad } from '../components/DetailPanel'
 import { DetailPageSkeleton } from '../components/PageSkeletons'
 import RowActionsMenu, { type RowActionItem } from '../components/RowActionsMenu'
 import { ProjectStatusChip } from '../components/StatusChips'
@@ -439,7 +439,7 @@ export default function WarehouseDetailPage() {
               component={RouterLink}
               to={`/projects/${p.projectId}`}
               sx={{
-                p: 2,
+                p: nestedCardPad,
                 borderRadius: 2,
                 bgcolor: 'rgba(243, 235, 220, 0.55)',
                 border: '1.5px solid',
@@ -748,7 +748,7 @@ export default function WarehouseDetailPage() {
                   target="_blank"
                   rel="noopener noreferrer"
                   sx={{
-                    p: 2,
+                    p: nestedCardPad,
                     borderRadius: 2,
                     bgcolor: 'rgba(243, 235, 220, 0.55)',
                     border: '1.5px solid',

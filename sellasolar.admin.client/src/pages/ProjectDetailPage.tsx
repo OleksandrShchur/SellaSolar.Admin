@@ -24,6 +24,7 @@ import {
   TextField,
   ToggleButton,
   ToggleButtonGroup,
+  Tooltip,
   Typography,
   useMediaQuery,
   useTheme,
@@ -82,7 +83,7 @@ import CustomDataEditor, {
   normalizeCustomData,
   type CustomDataRow,
 } from '../components/CustomDataEditor'
-import { DetailField, DetailFieldGrid, DetailPanel, DetailSection, panelPad } from '../components/DetailPanel'
+import { DetailField, DetailFieldGrid, DetailPanel, DetailSection, nestedCardPad, panelPad } from '../components/DetailPanel'
 import { brandColors } from '../theme'
 import { DetailPageSkeleton } from '../components/PageSkeletons'
 import PhotoLightbox from '../components/PhotoLightbox'
@@ -1327,29 +1328,39 @@ export default function ProjectDetailPage() {
                         Готово
                       </Button>
                     ) : (
-                      <Button
-                        variant="outlined"
-                        size="small"
-                        startIcon={<EditOutlinedIcon />}
-                        onClick={() => setCurrencySectionEditing(true)}
-                        aria-label="Змінити"
-                        sx={{
-                          fontWeight: 700,
-                          bgcolor: brandColors.morningBg,
-                          ...(!isSmUp
-                            ? {
-                                minWidth: 36,
-                                minHeight: 36,
-                                px: 1.25,
-                                py: 0.75,
-                                '& .MuiButton-startIcon': { m: 0 },
-                                '& .MuiSvgIcon-root': { fontSize: 20 },
-                              }
-                            : null),
-                        }}
-                      >
-                        {isSmUp ? 'Змінити' : null}
-                      </Button>
+                      <>
+                        <Tooltip title="Редагувати">
+                          <IconButton
+                            color="primary"
+                            size="small"
+                            onClick={() => setCurrencySectionEditing(true)}
+                            aria-label="Редагувати"
+                            sx={{
+                              display: { xs: 'inline-flex', sm: 'none' },
+                              flexShrink: 0,
+                              border: '1px solid',
+                              borderColor: 'primary.main',
+                              borderRadius: 1.5,
+                            }}
+                          >
+                            <EditOutlinedIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                        <Button
+                          variant="outlined"
+                          size="small"
+                          startIcon={<EditOutlinedIcon />}
+                          onClick={() => setCurrencySectionEditing(true)}
+                          sx={{
+                            display: { xs: 'none', sm: 'inline-flex' },
+                            flexShrink: 0,
+                            textTransform: 'none',
+                            fontWeight: 600,
+                          }}
+                        >
+                          Редагувати
+                        </Button>
+                      </>
                     )
                   }
                 >
@@ -1440,7 +1451,7 @@ export default function ProjectDetailPage() {
                       </Typography>
                       <Box
                         sx={{
-                          p: { xs: 1.5, sm: 2 },
+                          p: nestedCardPad,
                           borderRadius: 2,
                           border: '1.5px solid',
                           borderColor: 'divider',
@@ -1683,7 +1694,7 @@ export default function ProjectDetailPage() {
                   size={isSmUp ? 'medium' : 'small'}
                   onClick={() => void openAddItem()}
                   aria-label="Додати матеріал"
-                  sx={!isSmUp ? { minWidth: 0, px: 1, flexShrink: 0 } : undefined}
+                  sx={!isSmUp ? { minWidth: 0, px: 1, flexShrink: 0, borderRadius: 1.5 } : undefined}
                 >
                   {isSmUp ? 'Додати матеріал' : <AddIcon />}
                 </Button>
@@ -1697,7 +1708,7 @@ export default function ProjectDetailPage() {
                       key={item.id}
                       id={`project-material-${item.id}`}
                       sx={{
-                        p: { xs: 1.5, sm: 2 },
+                        p: nestedCardPad,
                         borderRadius: 2,
                         border: '1.5px solid',
                         borderColor:
@@ -1756,7 +1767,7 @@ export default function ProjectDetailPage() {
                   key={item.id}
                   id={`project-material-${item.id}`}
                   sx={{
-                    p: { xs: 1.5, sm: 2 },
+                    p: nestedCardPad,
                     borderRadius: 2,
                     border: '1.5px solid',
                     borderColor:
@@ -1883,7 +1894,7 @@ export default function ProjectDetailPage() {
                       <Box
                         key={`stock-${item.id}`}
                         sx={{
-                          p: 2,
+                          p: nestedCardPad,
                           borderRadius: 2,
                           border: '1.5px solid',
                           borderColor: 'divider',
@@ -1942,7 +1953,7 @@ export default function ProjectDetailPage() {
                       <Box
                         key={expense.id}
                         sx={{
-                          p: { xs: 1.5, sm: 2 },
+                          p: nestedCardPad,
                           borderRadius: 2,
                           border: '1.5px solid',
                           borderColor: 'divider',
@@ -2021,7 +2032,7 @@ export default function ProjectDetailPage() {
                       }
                     }}
                     sx={{
-                      p: { xs: 1.5, sm: 2 },
+                      p: nestedCardPad,
                       borderRadius: 2,
                       border: '1.5px solid',
                       borderColor: 'divider',

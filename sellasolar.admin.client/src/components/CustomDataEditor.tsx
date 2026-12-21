@@ -13,7 +13,7 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator'
 import { AnimatePresence, Reorder, useDragControls } from 'framer-motion'
 import type { CustomData } from '../api/types'
-import { brandColors } from '../theme'
+import { brandColors, nestedCardPad } from '../theme'
 import { springLayout } from '../motion/springs'
 import { usePrefersReducedMotion } from '../motion/usePrefersReducedMotion'
 
@@ -81,7 +81,7 @@ function DragRow({
     >
       <Box
         sx={{
-          p: 1.5,
+          p: nestedCardPad,
           borderRadius: 2,
           bgcolor: brandColors.morningBg,
           border: `1px solid ${rowInvalid ? brandColors.secondary : brandColors.border}`,

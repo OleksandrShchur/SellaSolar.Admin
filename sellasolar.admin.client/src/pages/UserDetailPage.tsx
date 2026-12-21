@@ -54,7 +54,7 @@ import {
   toTelHref,
 } from '../utils/labels'
 import ConfirmDialog from '../components/ConfirmDialog'
-import { DetailField, DetailFieldGrid, DetailPanel } from '../components/DetailPanel'
+import { DetailField, DetailFieldGrid, DetailPanel, nestedCardPad } from '../components/DetailPanel'
 import { CardListSkeleton, DetailPageSkeleton } from '../components/PageSkeletons'
 import RowActionsMenu, { type RowActionItem } from '../components/RowActionsMenu'
 import { ProjectStatusChip, UserStatusChip, workerTypeDisplay } from '../components/StatusChips'
@@ -525,7 +525,7 @@ export default function UserDetailPage() {
                     }
                   }}
                   sx={{
-                    p: { xs: 1.5, sm: 2 },
+                    p: nestedCardPad,
                     borderRadius: 2,
                     border: '1.5px solid',
                     borderColor: 'divider',
