@@ -496,7 +496,7 @@ export default function WarehousePage() {
               cursor: 'pointer',
               textAlign: 'left',
               px: panelPad,
-              py: 1.5,
+              py: panelPad,
               font: 'inherit',
               color: 'inherit',
               '&:hover': { bgcolor: 'rgba(180, 35, 24, 0.08)' },
@@ -546,9 +546,8 @@ export default function WarehousePage() {
                   <Box
                     key={req.projectItemId}
                     sx={{
-                      py: 1,
-                      px: nestedCardPad,
-                      borderRadius: 1.5,
+                      p: nestedCardPad,
+                      borderRadius: 2,
                       borderLeft: '3px solid',
                       borderLeftColor: 'error.main',
                       bgcolor: 'rgba(243, 235, 220, 0.35)',
@@ -629,7 +628,7 @@ export default function WarehousePage() {
                         }}
                       >
                         <CardActionArea onClick={() => navigate(`/warehouse/${row.id}`)}>
-                          <CardContent sx={{ '&:last-child': { pb: nestedCardPad } }}>
+                          <CardContent>
                             <Typography fontWeight={700} noWrap>
                               {row.name}
                             </Typography>

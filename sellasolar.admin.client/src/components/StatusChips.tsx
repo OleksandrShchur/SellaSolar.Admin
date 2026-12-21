@@ -1,6 +1,6 @@
 import { Chip, type ChipProps } from '@mui/material'
 import type { AppRole, ProjectStatus, UserListItem } from '../api/types'
-import { appRoleLabel, statusLabel, workerTypeLabel } from '../utils/labels'
+import { appRoleLabel, statusLabel } from '../utils/labels'
 
 /**
  * Status color language (consistent app-wide):
@@ -79,9 +79,4 @@ export function RoleChip({ role, size = 'small' }: StatusChipProps & { role: App
       sx={chipBaseSx}
     />
   )
-}
-
-export function workerTypeDisplay(row: Pick<UserListItem, 'role' | 'workerType'>) {
-  if (row.role === 'Admin') return appRoleLabel('Admin')
-  return row.workerType ? workerTypeLabel(row.workerType) : '—'
 }

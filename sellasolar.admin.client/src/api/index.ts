@@ -47,7 +47,7 @@ export const usersApi = {
   assignedProjects: (id: string, scope: 'active' | 'finished' = 'active') =>
     apiGet<AssignedProjectListItem[]>(`/api/users/${id}/projects${qs({ scope })}`),
   create: (body: {
-    password: string
+    password?: string | null
     fullName: string
     role: AppRole
     phone: string

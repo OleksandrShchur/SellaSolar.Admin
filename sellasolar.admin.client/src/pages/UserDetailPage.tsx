@@ -57,7 +57,7 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import { DetailField, DetailFieldGrid, DetailPanel, nestedCardPad } from '../components/DetailPanel'
 import { CardListSkeleton, DetailPageSkeleton } from '../components/PageSkeletons'
 import RowActionsMenu, { type RowActionItem } from '../components/RowActionsMenu'
-import { ProjectStatusChip, UserStatusChip, workerTypeDisplay } from '../components/StatusChips'
+import { ProjectStatusChip, UserStatusChip } from '../components/StatusChips'
 import { brandColors } from '../theme'
 
 const roles: AppRole[] = ['Admin', 'Worker']
@@ -265,10 +265,7 @@ export default function UserDetailPage() {
         role: editForm.role,
         phone: digitsOnly(editForm.phone),
         workerType: editForm.role === 'Worker' ? editForm.workerType : null,
-        cardNumber:
-          editForm.role === 'Worker'
-            ? normalizeCardDigits(editForm.cardNumber) || null
-            : null,
+        cardNumber: normalizeCardDigits(editForm.cardNumber) || null,
       })
       if (updated) setUser(updated)
       setEditOpen(false)
@@ -353,7 +350,10 @@ export default function UserDetailPage() {
       icon: <EditOutlinedIcon fontSize="small" />,
       onClick: openEdit,
     },
-    {
+  ]
+
+  if (user.role === 'Admin') {
+    headerMenuItems.push({
       key: 'password',
       label: 'Скинути пароль',
       icon: <LockResetOutlinedIcon fontSize="small" />,
@@ -361,8 +361,8 @@ export default function UserDetailPage() {
         setNewPassword('')
         setResetOpen(true)
       },
-    },
-  ]
+    })
+  }
 
   const statusActions: RowActionItem[] = []
   if (user.isBlocked) {
@@ -425,7 +425,7 @@ export default function UserDetailPage() {
               <UserStatusChip user={user} />
             </Stack>
             <Typography variant="body2" color="text.secondary" mt={0.5} fontWeight={600}>
-              {appRoleLabel(user.role)} · {workerTypeDisplay(user)}
+              {appRoleLabel(user.role)}
             </Typography>
           </Box>
           {isMobile && (
@@ -446,15 +446,12 @@ export default function UserDetailPage() {
       <DetailPanel>
         <DetailFieldGrid>
           <DetailField label="Роль" value={appRoleLabel(user.role)} />
-          <DetailField label="Тип" value={workerTypeDisplay(user)} />
           <DetailField label="Телефон (логін)">
             <PhoneLink phone={user.phone} />
           </DetailField>
-          {user.role === 'Worker' ? (
-            <DetailField label="Номер картки">
-              <CopyableCardNumber cardNumber={user.cardNumber} />
-            </DetailField>
-          ) : null}
+          <DetailField label="Номер картки">
+            <CopyableCardNumber cardNumber={user.cardNumber} />
+          </DetailField>
           <DetailField label="Статус">
             <Box sx={{ mt: 0.25 }}>
               <UserStatusChip user={user} />
@@ -622,49 +619,32 @@ export default function UserDetailPage() {
               fullWidth
               inputProps={{ pattern: '[0-9 ]*' }}
             />
-            {editForm.role === 'Worker' ? (
-              <>
-                <FormControl fullWidth>
-                  <InputLabel>Тип працівника</InputLabel>
-                  <Select
-                    label="Тип працівника"
-                    value={editForm.workerType}
-                    onChange={(e) =>
-                      setEditForm((f) => ({ ...f, workerType: e.target.value as WorkerType }))
-                    }
-                  >
-                    <MenuItem value="Assembler">Складальник</MenuItem>
-                    <MenuItem value="Installer">Монтажник</MenuItem>
-                  </Select>
-                </FormControl>
-                <TextField
-                  label="Номер картки"
-                  value={editForm.cardNumber}
-                  onChange={(e) =>
-                    setEditForm((f) => ({
-                      ...f,
-                      cardNumber: applyCardInputChange(e.target.value),
-                    }))
-                  }
-                  type="tel"
-                  inputMode="numeric"
-                  autoComplete="cc-number"
-                  placeholder="5375 4141 4141 4141"
-                  helperText={cardInputHelperText(editForm.cardNumber)}
-                  error={!isCardNumberValid(editForm.cardNumber)}
-                  fullWidth
-                  inputProps={{
-                    pattern: '[0-9 ]*',
-                    style: {
-                      fontFamily:
-                        'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-                      letterSpacing: '0.1em',
-                      fontWeight: 600,
-                    },
-                  }}
-                />
-              </>
-            ) : null}
+            <TextField
+              label="Номер картки"
+              value={editForm.cardNumber}
+              onChange={(e) =>
+                setEditForm((f) => ({
+                  ...f,
+                  cardNumber: applyCardInputChange(e.target.value),
+                }))
+              }
+              type="tel"
+              inputMode="numeric"
+              autoComplete="cc-number"
+              placeholder="5375 4141 4141 4141"
+              helperText={cardInputHelperText(editForm.cardNumber)}
+              error={!isCardNumberValid(editForm.cardNumber)}
+              fullWidth
+              inputProps={{
+                pattern: '[0-9 ]*',
+                style: {
+                  fontFamily:
+                    'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+                  letterSpacing: '0.1em',
+                  fontWeight: 600,
+                },
+              }}
+            />
           </Stack>
         </DialogContent>
         <DialogActions>

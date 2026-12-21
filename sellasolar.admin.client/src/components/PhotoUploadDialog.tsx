@@ -16,6 +16,7 @@ import {
 import CloseIcon from '@mui/icons-material/Close'
 import ReplayIcon from '@mui/icons-material/Replay'
 import { projectsApi } from '../api'
+import { nestedCardPad } from './DetailPanel'
 import { formatFileSize } from '../utils/labels'
 
 const MAX_PHOTOS = 10
@@ -227,7 +228,7 @@ export default function PhotoUploadDialog({ open, projectId, files, onClose, onC
                     gridTemplateColumns: '72px 1fr auto',
                     gap: 1.5,
                     alignItems: 'center',
-                    p: 1,
+                    p: nestedCardPad,
                     borderRadius: 2,
                     border: '1.5px solid',
                     borderColor: item.status === 'error' ? 'error.light' : 'divider',

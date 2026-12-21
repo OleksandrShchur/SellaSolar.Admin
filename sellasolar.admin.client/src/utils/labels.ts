@@ -47,9 +47,6 @@ export const appRoleLabel = (role: string) => {
   }
 }
 
-export const workerTypeLabel = (type: string) =>
-  type === 'Assembler' ? 'Складальник' : 'Монтажник'
-
 export const formatDate = (value?: string | null) => {
   if (!value) return '—'
   return new Date(value).toLocaleDateString('uk-UA')

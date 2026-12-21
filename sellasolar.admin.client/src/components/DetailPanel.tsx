@@ -60,7 +60,12 @@ export function DetailPanel({ children, sx, ...rest }: DetailPanelProps) {
       {...rest}
       sx={[
         surfaceSx,
-        { p: panelPad },
+        {
+          pt: panelPad,
+          pr: panelPad,
+          pb: panelPad,
+          pl: panelPad,
+        },
         ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
       ]}
     >

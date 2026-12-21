@@ -26,10 +26,10 @@ export const brandColors = {
   softShadow: 'rgba(21, 18, 14, 0.16)',
 } as const
 
-/** Outer cream panels, filters, and tabbed sections. */
+/** Equal inset on every side of outer cream panels, filters, and tabbed sections. */
 export const panelPad = { xs: 1.5, sm: 2.5 } as const
 
-/** Nested cards and list rows inside a panel or mobile list. */
+/** Equal inset on every side of nested cards and mobile list cards. */
 export const nestedCardPad = { xs: 1.5, sm: 2 } as const
 
 const theme = createTheme({
@@ -350,12 +350,18 @@ const theme = createTheme({
     MuiCardContent: {
       styleOverrides: {
         root: ({ theme: t }) => ({
-          padding: t.spacing(nestedCardPad.xs),
+          paddingTop: t.spacing(nestedCardPad.xs),
+          paddingRight: t.spacing(nestedCardPad.xs),
+          paddingBottom: t.spacing(nestedCardPad.xs),
+          paddingLeft: t.spacing(nestedCardPad.xs),
           '&:last-child': {
             paddingBottom: t.spacing(nestedCardPad.xs),
           },
           [t.breakpoints.up('sm')]: {
-            padding: t.spacing(nestedCardPad.sm),
+            paddingTop: t.spacing(nestedCardPad.sm),
+            paddingRight: t.spacing(nestedCardPad.sm),
+            paddingBottom: t.spacing(nestedCardPad.sm),
+            paddingLeft: t.spacing(nestedCardPad.sm),
             '&:last-child': {
               paddingBottom: t.spacing(nestedCardPad.sm),
             },
