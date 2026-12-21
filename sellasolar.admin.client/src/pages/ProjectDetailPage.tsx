@@ -1884,7 +1884,7 @@ export default function ProjectDetailPage() {
                     value={formatMoney(materialsSellTotal)}
                   />
                   <DetailField label={inventoryLabels.margin} value={formatMoney(materialsMarginTotal)} />
-                  <DetailField label="Інші витрати" value={formatMoney(manualExpensesTotal)} />
+                  <DetailField label="Виконані роботи" value={formatMoney(manualExpensesTotal)} />
                   <DetailField label="Разом (акт)" value={formatMoney(expensesGrandTotal)} />
                 </DetailFieldGrid>
 
@@ -1940,11 +1940,18 @@ export default function ProjectDetailPage() {
                 <DetailSection>
                   <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
                     <Typography variant="subtitle1" fontWeight={800} sx={{ letterSpacing: '-0.01em' }}>
-                      Інші витрати
+                      Виконані роботи
                     </Typography>
                     {project.status !== 'Completed' && (
-                      <Button variant="contained" color="primary" onClick={openAddExpense}>
-                        Додати витрату
+                      <Button
+                        variant="contained"
+                        color="primary"
+                        size={isSmUp ? 'medium' : 'small'}
+                        onClick={openAddExpense}
+                        aria-label="Додати витрату"
+                        sx={!isSmUp ? { minWidth: 0, px: 1, flexShrink: 0, borderRadius: 1.5 } : undefined}
+                      >
+                        {isSmUp ? 'Додати витрату' : <AddIcon />}
                       </Button>
                     )}
                   </Stack>
@@ -2013,8 +2020,15 @@ export default function ProjectDetailPage() {
                   Призначені працівники
                 </Typography>
                 {project.status !== 'Completed' && (
-                  <Button variant="contained" color="primary" onClick={() => void openAddWorker()}>
-                    Призначити
+                  <Button
+                    variant="contained"
+                    color="primary"
+                    size={isSmUp ? 'medium' : 'small'}
+                    onClick={() => void openAddWorker()}
+                    aria-label="Призначити"
+                    sx={!isSmUp ? { minWidth: 0, px: 1, flexShrink: 0, borderRadius: 1.5 } : undefined}
+                  >
+                    {isSmUp ? 'Призначити' : <AddIcon />}
                   </Button>
                 )}
               </Stack>
@@ -2088,10 +2102,22 @@ export default function ProjectDetailPage() {
           )}
 
           <TabPanel value={tab} index={canManageProject ? 4 : 2} direction={tabDirection}>
-            {canManageProject && (
-              <Stack spacing={2} mb={2} alignItems="flex-end">
-                <Button variant="outlined" color="primary" component="label">
-                  Завантажити фото
+            <Stack direction="row" justifyContent="space-between" mb={2} alignItems="center" gap={1}>
+              <Typography color="text.secondary">
+                {project.photos.length === 0
+                  ? 'Фото ще немає'
+                  : `Кількість: ${formatNumber(project.photos.length)}`}
+              </Typography>
+              {canManageProject && (
+                <Button
+                  variant="contained"
+                  color="primary"
+                  component="label"
+                  size={isSmUp ? 'medium' : 'small'}
+                  aria-label="Завантажити фото"
+                  sx={!isSmUp ? { minWidth: 0, px: 1, flexShrink: 0, borderRadius: 1.5 } : undefined}
+                >
+                  {isSmUp ? 'Завантажити фото' : <AddIcon />}
                   <input
                     hidden
                     type="file"
@@ -2103,13 +2129,13 @@ export default function ProjectDetailPage() {
                     }}
                   />
                 </Button>
-              </Stack>
-            )}
+              )}
+            </Stack>
             <Box
               sx={{
                 display: 'grid',
                 gap: 2,
-                gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: '1fr 1fr 1fr' },
+                gridTemplateColumns: { xs: '1fr 1fr', md: '1fr 1fr 1fr' },
               }}
             >
               {project.photos.map((photo, photoIndex) => (
@@ -2165,9 +2191,6 @@ export default function ProjectDetailPage() {
                 </Box>
               ))}
             </Box>
-            {project.photos.length === 0 && (
-              <Typography color="text.secondary">Фото ще немає</Typography>
-            )}
           </TabPanel>
         </Box>
       </DetailPanel>

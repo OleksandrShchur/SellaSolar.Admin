@@ -308,6 +308,7 @@ export default function PhotoUploadDialog({ open, projectId, files, onClose, onC
           color="primary"
           onClick={() => void handleUploadAll()}
           disabled={isBusy || pendingCount === 0}
+          sx={{ whiteSpace: 'nowrap' }}
         >
           {isBusy
             ? 'Завантаження…'
