@@ -26,6 +26,12 @@ export const brandColors = {
   softShadow: 'rgba(21, 18, 14, 0.16)',
 } as const
 
+/** Outer cream panels, filters, and tabbed sections. */
+export const panelPad = { xs: 1.5, sm: 2.5 } as const
+
+/** Nested cards and list rows inside a panel or mobile list. */
+export const nestedCardPad = { xs: 1.5, sm: 2 } as const
+
 const theme = createTheme({
   palette: {
     mode: 'light',
@@ -339,6 +345,22 @@ const theme = createTheme({
           borderRadius: 16,
           border: `1px solid ${brandColors.border}`,
         },
+      },
+    },
+    MuiCardContent: {
+      styleOverrides: {
+        root: ({ theme: t }) => ({
+          padding: t.spacing(nestedCardPad.xs),
+          '&:last-child': {
+            paddingBottom: t.spacing(nestedCardPad.xs),
+          },
+          [t.breakpoints.up('sm')]: {
+            padding: t.spacing(nestedCardPad.sm),
+            '&:last-child': {
+              paddingBottom: t.spacing(nestedCardPad.sm),
+            },
+          },
+        }),
       },
     },
     MuiTableRow: {

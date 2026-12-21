@@ -71,6 +71,7 @@ export default function MyJobsPage() {
                       component={RouterLink}
                       to={`/projects/${row.id}`}
                       divider
+                      sx={{ px: panelPad }}
                     >
                       <ListItemText
                         primary={

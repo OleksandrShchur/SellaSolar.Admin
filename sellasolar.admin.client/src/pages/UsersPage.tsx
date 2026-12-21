@@ -59,7 +59,7 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import { CardListSkeleton } from '../components/PageSkeletons'
 import RowActionsMenu, { type RowActionItem } from '../components/RowActionsMenu'
 import { RoleChip, UserStatusChip, workerTypeDisplay } from '../components/StatusChips'
-import { surfaceSx, panelPad, dataGridSx } from '../components/DetailPanel'
+import { surfaceSx, panelPad, nestedCardPad, dataGridSx } from '../components/DetailPanel'
 import { AnimatePresence, AnimatedList, AnimatedListItem } from '../motion/AnimatedList'
 import SpotlightSurface from '../motion/SpotlightSurface'
 
@@ -634,7 +634,7 @@ export default function UsersPage() {
                           <RowActionsMenu items={rowActions(row)} />
                         </Box>
                         <CardActionArea onClick={() => navigate(`/users/${row.id}`)}>
-                          <CardContent sx={{ '&:last-child': { pb: 2 }, pr: 6 }}>
+                          <CardContent sx={{ '&:last-child': { pb: nestedCardPad }, pr: 6 }}>
                             <Typography fontWeight={700} noWrap>
                               {row.fullName}
                             </Typography>

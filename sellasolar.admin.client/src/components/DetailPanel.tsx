@@ -1,9 +1,9 @@
 import { Box, Stack, Typography, type BoxProps, type SxProps, type Theme } from '@mui/material'
 import type { ReactNode } from 'react'
-import { brandColors } from '../theme'
+import { brandColors, nestedCardPad, panelPad } from '../theme'
 
 /** Equal inset on all sides for panels, filters, and tabbed sections. */
-export const panelPad = { xs: 2, sm: 2.5 } as const
+export { nestedCardPad, panelPad }
 
 /** Shared cream surface used by panels, filters, and tables. */
 export const surfaceSx: SxProps<Theme> = {

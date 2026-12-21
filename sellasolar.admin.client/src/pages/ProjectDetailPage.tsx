@@ -24,6 +24,7 @@ import {
   TextField,
   ToggleButton,
   ToggleButtonGroup,
+  Tooltip,
   Typography,
   useMediaQuery,
   useTheme,
@@ -31,6 +32,7 @@ import {
 import DeleteIcon from '@mui/icons-material/Delete'
 import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
+import AddIcon from '@mui/icons-material/Add'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import DownloadIcon from '@mui/icons-material/Download'
 import IosShareIcon from '@mui/icons-material/IosShare'
@@ -81,7 +83,7 @@ import CustomDataEditor, {
   normalizeCustomData,
   type CustomDataRow,
 } from '../components/CustomDataEditor'
-import { DetailField, DetailFieldGrid, DetailPanel, DetailSection, panelPad } from '../components/DetailPanel'
+import { DetailField, DetailFieldGrid, DetailPanel, DetailSection, nestedCardPad, panelPad } from '../components/DetailPanel'
 import { brandColors } from '../theme'
 import { DetailPageSkeleton } from '../components/PageSkeletons'
 import PhotoLightbox from '../components/PhotoLightbox'
@@ -780,7 +782,12 @@ export default function ProjectDetailPage() {
     setError(null)
     setAllocError(null)
     try {
-      const lots = await warehouseApi.lots(item.warehouseItemId)
+      const lots = (await warehouseApi.lots(item.warehouseItemId)).filter((lot) => {
+        const existingQty =
+          item.allocations?.find((a) => a.lotId === lot.lotId)?.quantity ?? 0
+        // Empty lots stay in warehouse history, but hide them here unless this line already uses them.
+        return lot.quantityOnHand > 0 || existingQty > 0
+      })
       setAllocItem(item)
       setAllocLots(lots)
       const initial: Record<number, string> = {}
@@ -1321,15 +1328,39 @@ export default function ProjectDetailPage() {
                         Готово
                       </Button>
                     ) : (
-                      <Button
-                        variant="outlined"
-                        size="small"
-                        startIcon={<EditOutlinedIcon />}
-                        onClick={() => setCurrencySectionEditing(true)}
-                        sx={{ fontWeight: 700, bgcolor: brandColors.morningBg }}
-                      >
-                        Змінити
-                      </Button>
+                      <>
+                        <Tooltip title="Редагувати">
+                          <IconButton
+                            color="primary"
+                            size="small"
+                            onClick={() => setCurrencySectionEditing(true)}
+                            aria-label="Редагувати"
+                            sx={{
+                              display: { xs: 'inline-flex', sm: 'none' },
+                              flexShrink: 0,
+                              border: '1px solid',
+                              borderColor: 'primary.main',
+                              borderRadius: 1.5,
+                            }}
+                          >
+                            <EditOutlinedIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                        <Button
+                          variant="outlined"
+                          size="small"
+                          startIcon={<EditOutlinedIcon />}
+                          onClick={() => setCurrencySectionEditing(true)}
+                          sx={{
+                            display: { xs: 'none', sm: 'inline-flex' },
+                            flexShrink: 0,
+                            textTransform: 'none',
+                            fontWeight: 600,
+                          }}
+                        >
+                          Редагувати
+                        </Button>
+                      </>
                     )
                   }
                 >
@@ -1420,7 +1451,7 @@ export default function ProjectDetailPage() {
                       </Typography>
                       <Box
                         sx={{
-                          p: { xs: 1.5, sm: 2 },
+                          p: nestedCardPad,
                           borderRadius: 2,
                           border: '1.5px solid',
                           borderColor: 'divider',
@@ -1649,12 +1680,23 @@ export default function ProjectDetailPage() {
 
           <TabPanel value={tab} index={1} direction={tabDirection}>
             <Stack direction="row" justifyContent="space-between" mb={2} alignItems="center" gap={1}>
-              <Typography variant="subtitle1" fontWeight={800} sx={{ letterSpacing: '-0.01em' }}>
+              <Typography
+                variant="subtitle1"
+                fontWeight={800}
+                sx={{ letterSpacing: '-0.01em', minWidth: 0 }}
+              >
                 Матеріали проекту
               </Typography>
               {canManageProject && project.status !== 'Completed' && (
-                <Button variant="contained" color="primary" onClick={() => void openAddItem()}>
-                  Додати матеріал
+                <Button
+                  variant="contained"
+                  color="primary"
+                  size={isSmUp ? 'medium' : 'small'}
+                  onClick={() => void openAddItem()}
+                  aria-label="Додати матеріал"
+                  sx={!isSmUp ? { minWidth: 0, px: 1, flexShrink: 0, borderRadius: 1.5 } : undefined}
+                >
+                  {isSmUp ? 'Додати матеріал' : <AddIcon />}
                 </Button>
               )}
             </Stack>
@@ -1666,7 +1708,7 @@ export default function ProjectDetailPage() {
                       key={item.id}
                       id={`project-material-${item.id}`}
                       sx={{
-                        p: { xs: 1.5, sm: 2 },
+                        p: nestedCardPad,
                         borderRadius: 2,
                         border: '1.5px solid',
                         borderColor:
@@ -1725,7 +1767,7 @@ export default function ProjectDetailPage() {
                   key={item.id}
                   id={`project-material-${item.id}`}
                   sx={{
-                    p: { xs: 1.5, sm: 2 },
+                    p: nestedCardPad,
                     borderRadius: 2,
                     border: '1.5px solid',
                     borderColor:
@@ -1842,7 +1884,7 @@ export default function ProjectDetailPage() {
                     value={formatMoney(materialsSellTotal)}
                   />
                   <DetailField label={inventoryLabels.margin} value={formatMoney(materialsMarginTotal)} />
-                  <DetailField label="Інші витрати" value={formatMoney(manualExpensesTotal)} />
+                  <DetailField label="Виконані роботи" value={formatMoney(manualExpensesTotal)} />
                   <DetailField label="Разом (акт)" value={formatMoney(expensesGrandTotal)} />
                 </DetailFieldGrid>
 
@@ -1852,7 +1894,7 @@ export default function ProjectDetailPage() {
                       <Box
                         key={`stock-${item.id}`}
                         sx={{
-                          p: 2,
+                          p: nestedCardPad,
                           borderRadius: 2,
                           border: '1.5px solid',
                           borderColor: 'divider',
@@ -1898,11 +1940,18 @@ export default function ProjectDetailPage() {
                 <DetailSection>
                   <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
                     <Typography variant="subtitle1" fontWeight={800} sx={{ letterSpacing: '-0.01em' }}>
-                      Інші витрати
+                      Виконані роботи
                     </Typography>
                     {project.status !== 'Completed' && (
-                      <Button variant="contained" color="primary" onClick={openAddExpense}>
-                        Додати витрату
+                      <Button
+                        variant="contained"
+                        color="primary"
+                        size={isSmUp ? 'medium' : 'small'}
+                        onClick={openAddExpense}
+                        aria-label="Додати витрату"
+                        sx={!isSmUp ? { minWidth: 0, px: 1, flexShrink: 0, borderRadius: 1.5 } : undefined}
+                      >
+                        {isSmUp ? 'Додати витрату' : <AddIcon />}
                       </Button>
                     )}
                   </Stack>
@@ -1911,7 +1960,7 @@ export default function ProjectDetailPage() {
                       <Box
                         key={expense.id}
                         sx={{
-                          p: { xs: 1.5, sm: 2 },
+                          p: nestedCardPad,
                           borderRadius: 2,
                           border: '1.5px solid',
                           borderColor: 'divider',
@@ -1971,8 +2020,15 @@ export default function ProjectDetailPage() {
                   Призначені працівники
                 </Typography>
                 {project.status !== 'Completed' && (
-                  <Button variant="contained" color="primary" onClick={() => void openAddWorker()}>
-                    Призначити
+                  <Button
+                    variant="contained"
+                    color="primary"
+                    size={isSmUp ? 'medium' : 'small'}
+                    onClick={() => void openAddWorker()}
+                    aria-label="Призначити"
+                    sx={!isSmUp ? { minWidth: 0, px: 1, flexShrink: 0, borderRadius: 1.5 } : undefined}
+                  >
+                    {isSmUp ? 'Призначити' : <AddIcon />}
                   </Button>
                 )}
               </Stack>
@@ -1990,7 +2046,7 @@ export default function ProjectDetailPage() {
                       }
                     }}
                     sx={{
-                      p: { xs: 1.5, sm: 2 },
+                      p: nestedCardPad,
                       borderRadius: 2,
                       border: '1.5px solid',
                       borderColor: 'divider',
@@ -2046,10 +2102,22 @@ export default function ProjectDetailPage() {
           )}
 
           <TabPanel value={tab} index={canManageProject ? 4 : 2} direction={tabDirection}>
-            {canManageProject && (
-              <Stack spacing={2} mb={2} alignItems="flex-end">
-                <Button variant="outlined" color="primary" component="label">
-                  Завантажити фото
+            <Stack direction="row" justifyContent="space-between" mb={2} alignItems="center" gap={1}>
+              <Typography color="text.secondary">
+                {project.photos.length === 0
+                  ? 'Фото ще немає'
+                  : `Кількість: ${formatNumber(project.photos.length)}`}
+              </Typography>
+              {canManageProject && (
+                <Button
+                  variant="contained"
+                  color="primary"
+                  component="label"
+                  size={isSmUp ? 'medium' : 'small'}
+                  aria-label="Завантажити фото"
+                  sx={!isSmUp ? { minWidth: 0, px: 1, flexShrink: 0, borderRadius: 1.5 } : undefined}
+                >
+                  {isSmUp ? 'Завантажити фото' : <AddIcon />}
                   <input
                     hidden
                     type="file"
@@ -2061,13 +2129,13 @@ export default function ProjectDetailPage() {
                     }}
                   />
                 </Button>
-              </Stack>
-            )}
+              )}
+            </Stack>
             <Box
               sx={{
                 display: 'grid',
                 gap: 2,
-                gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: '1fr 1fr 1fr' },
+                gridTemplateColumns: { xs: '1fr 1fr', md: '1fr 1fr 1fr' },
               }}
             >
               {project.photos.map((photo, photoIndex) => (
@@ -2123,9 +2191,6 @@ export default function ProjectDetailPage() {
                 </Box>
               ))}
             </Box>
-            {project.photos.length === 0 && (
-              <Typography color="text.secondary">Фото ще немає</Typography>
-            )}
           </TabPanel>
         </Box>
       </DetailPanel>
