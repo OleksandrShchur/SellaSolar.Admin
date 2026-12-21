@@ -452,6 +452,10 @@ export default function ProjectDetailPage() {
     return () => window.clearTimeout(timer)
   }, [highlightMaterialId, tab, project?.items])
 
+  useEffect(() => {
+    if (tab !== 0) setCurrencySectionEditing(false)
+  }, [tab])
+
   const goToBlockingItem = (item: ProjectReportBlockingItem) => {
     setReportBlockedOpen(false)
     if (
@@ -1299,7 +1303,6 @@ export default function ProjectDetailPage() {
                             }
                             inputProps={{ 'aria-label': inventoryLabels.projectCurrency }}
                             sx={{
-                              bgcolor: '#fff',
                               '& .MuiSelect-select': {
                                 display: 'flex',
                                 alignItems: 'center',
@@ -1475,9 +1478,6 @@ export default function ProjectDetailPage() {
                                         ),
                                       }}
                                       sx={{
-                                        '& .MuiOutlinedInput-root': {
-                                          bgcolor: '#fff',
-                                        },
                                         '& .MuiOutlinedInput-input': {
                                           py: 1.5,
                                         },
