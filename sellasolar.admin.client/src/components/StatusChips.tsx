@@ -54,10 +54,7 @@ export function ProjectStatusChip({
 export function UserStatusChip({
   user,
   size = 'small',
-}: StatusChipProps & { user: Pick<UserListItem, 'isActive' | 'isBlocked'> }) {
-  if (user.isBlocked) {
-    return <Chip size={size} color="error" variant="filled" label="Заблоковано" sx={chipBaseSx} />
-  }
+}: StatusChipProps & { user: Pick<UserListItem, 'isActive'> }) {
   if (user.isActive) {
     return <Chip size={size} color="success" variant="filled" label="Активний" sx={chipBaseSx} />
   }

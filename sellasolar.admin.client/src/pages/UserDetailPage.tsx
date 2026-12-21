@@ -30,7 +30,6 @@ import CheckOutlinedIcon from '@mui/icons-material/CheckOutlined'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import LockResetOutlinedIcon from '@mui/icons-material/LockResetOutlined'
 import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined'
-import LockOpenOutlinedIcon from '@mui/icons-material/LockOpenOutlined'
 import PersonOffOutlinedIcon from '@mui/icons-material/PersonOffOutlined'
 import PersonOutlineOutlinedIcon from '@mui/icons-material/PersonOutlineOutlined'
 import { projectsApi, usersApi } from '../api'
@@ -62,7 +61,7 @@ import { brandColors } from '../theme'
 
 const roles: AppRole[] = ['Admin', 'Worker']
 
-type PendingUserAction = 'deactivate' | 'unblock'
+type PendingUserAction = 'deactivate'
 type ProjectScope = 'active' | 'finished'
 type PendingUnassign = AssignedProjectListItem
 
@@ -324,11 +323,7 @@ export default function UserDetailPage() {
     setConfirmingAction(true)
     setError(null)
     try {
-      if (pendingAction === 'deactivate') {
-        await usersApi.deactivate(user.id)
-      } else {
-        await usersApi.unblock(user.id)
-      }
+      await usersApi.deactivate(user.id)
       setPendingAction(null)
       await load()
     } catch (err) {
@@ -365,15 +360,6 @@ export default function UserDetailPage() {
   }
 
   const statusActions: RowActionItem[] = []
-  if (user.isBlocked) {
-    statusActions.push({
-      key: 'unblock',
-      label: 'Розблокувати',
-      icon: <LockOpenOutlinedIcon fontSize="small" />,
-      onClick: () => setPendingAction('unblock'),
-      tone: 'warning',
-    })
-  }
   if (user.isActive && user.role === 'Worker') {
     statusActions.push({
       key: 'deactivate',
@@ -696,19 +682,11 @@ export default function UserDetailPage() {
 
       <ConfirmDialog
         open={Boolean(pendingAction)}
-        title={
-          pendingAction === 'deactivate'
-            ? 'Деактивувати співробітника?'
-            : 'Розблокувати співробітника?'
-        }
-        message={
-          pendingAction === 'deactivate'
-            ? `Деактивувати «${user.fullName}»?`
-            : `Розблокувати «${user.fullName}»?`
-        }
-        confirmLabel={pendingAction === 'deactivate' ? 'Деактивувати' : 'Розблокувати'}
-        confirmingLabel={pendingAction === 'deactivate' ? 'Деактивація…' : 'Розблокування…'}
-        confirmColor={pendingAction === 'deactivate' ? 'error' : 'warning'}
+        title="Деактивувати співробітника?"
+        message={`Деактивувати «${user.fullName}»?`}
+        confirmLabel="Деактивувати"
+        confirmingLabel="Деактивація…"
+        confirmColor="error"
         confirming={confirmingAction}
         onCancel={() => setPendingAction(null)}
         onConfirm={() => void confirmPendingAction()}

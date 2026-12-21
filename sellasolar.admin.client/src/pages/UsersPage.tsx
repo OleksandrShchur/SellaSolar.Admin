@@ -33,7 +33,6 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import SearchIcon from '@mui/icons-material/Search'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import LockResetOutlinedIcon from '@mui/icons-material/LockResetOutlined'
-import LockOpenOutlinedIcon from '@mui/icons-material/LockOpenOutlined'
 import PersonOffOutlinedIcon from '@mui/icons-material/PersonOffOutlined'
 import PersonOutlineOutlinedIcon from '@mui/icons-material/PersonOutlineOutlined'
 import { usersApi } from '../api'
@@ -63,10 +62,8 @@ import { AnimatePresence, AnimatedList, AnimatedListItem } from '../motion/Anima
 import SpotlightSurface from '../motion/SpotlightSurface'
 
 type RoleFilter = '' | 'Admin' | 'Worker'
-type StatusFilter = 'active' | 'blocked' | 'inactive'
-type PendingUserAction =
-  | { kind: 'deactivate'; user: UserListItem }
-  | { kind: 'unblock'; user: UserListItem }
+type StatusFilter = 'active' | 'inactive'
+type PendingUserAction = { kind: 'deactivate'; user: UserListItem }
 
 const roles: AppRole[] = ['Admin', 'Worker']
 
@@ -127,8 +124,7 @@ export default function UsersPage() {
       setRows(
         await usersApi.list({
           role: roleFilter || undefined,
-          isBlocked: statusFilter === 'blocked' ? true : statusFilter === 'active' ? false : undefined,
-          isActive: statusFilter === 'active' ? true : statusFilter === 'inactive' ? false : undefined,
+          isActive: statusFilter === 'active',
           search: search || undefined,
         }),
       )
@@ -188,11 +184,7 @@ export default function UsersPage() {
     setConfirmingAction(true)
     setError(null)
     try {
-      if (pendingAction.kind === 'deactivate') {
-        await usersApi.deactivate(pendingAction.user.id)
-      } else {
-        await usersApi.unblock(pendingAction.user.id)
-      }
+      await usersApi.deactivate(pendingAction.user.id)
       setPendingAction(null)
       await load()
     } catch (err) {
@@ -222,16 +214,6 @@ export default function UsersPage() {
     }
 
     const statusActions: RowActionItem[] = []
-
-    if (row.isBlocked) {
-      statusActions.push({
-        key: 'unblock',
-        label: 'Розблокувати',
-        icon: <LockOpenOutlinedIcon fontSize="small" />,
-        onClick: () => setPendingAction({ kind: 'unblock', user: row }),
-        tone: 'warning',
-      })
-    }
 
     if (row.isActive) {
       if (row.role === 'Worker') {
@@ -530,9 +512,6 @@ export default function UsersPage() {
                     <ToggleButton value="active" sx={{ flex: 1 }}>
                       Активні
                     </ToggleButton>
-                    <ToggleButton value="blocked" sx={{ flex: 1 }}>
-                      Заблоковані
-                    </ToggleButton>
                     <ToggleButton value="inactive" sx={{ flex: 1 }}>
                       Деактивовані
                     </ToggleButton>
@@ -568,7 +547,6 @@ export default function UsersPage() {
                 sx={toggleButtonSx}
               >
                 <ToggleButton value="active">Активні</ToggleButton>
-                <ToggleButton value="blocked">Заблоковані</ToggleButton>
                 <ToggleButton value="inactive">Деактивовані</ToggleButton>
               </ToggleButtonGroup>
             </>
@@ -815,23 +793,13 @@ export default function UsersPage() {
 
       <ConfirmDialog
         open={Boolean(pendingAction)}
-        title={
-          pendingAction?.kind === 'deactivate'
-            ? 'Деактивувати співробітника?'
-            : 'Розблокувати співробітника?'
-        }
+        title="Деактивувати співробітника?"
         message={
-          pendingAction
-            ? pendingAction.kind === 'deactivate'
-              ? `Деактивувати «${pendingAction.user.fullName}»?`
-              : `Розблокувати «${pendingAction.user.fullName}»?`
-            : null
+          pendingAction ? `Деактивувати «${pendingAction.user.fullName}»?` : null
         }
-        confirmLabel={pendingAction?.kind === 'deactivate' ? 'Деактивувати' : 'Розблокувати'}
-        confirmingLabel={
-          pendingAction?.kind === 'deactivate' ? 'Деактивація…' : 'Розблокування…'
-        }
-        confirmColor={pendingAction?.kind === 'deactivate' ? 'error' : 'warning'}
+        confirmLabel="Деактивувати"
+        confirmingLabel="Деактивація…"
+        confirmColor="error"
         confirming={confirmingAction}
         onCancel={() => setPendingAction(null)}
         onConfirm={() => void confirmPendingAction()}
