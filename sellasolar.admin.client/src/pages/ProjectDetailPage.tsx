@@ -780,7 +780,12 @@ export default function ProjectDetailPage() {
     setError(null)
     setAllocError(null)
     try {
-      const lots = await warehouseApi.lots(item.warehouseItemId)
+      const lots = (await warehouseApi.lots(item.warehouseItemId)).filter((lot) => {
+        const existingQty =
+          item.allocations?.find((a) => a.lotId === lot.lotId)?.quantity ?? 0
+        // Empty lots stay in warehouse history, but hide them here unless this line already uses them.
+        return lot.quantityOnHand > 0 || existingQty > 0
+      })
       setAllocItem(item)
       setAllocLots(lots)
       const initial: Record<number, string> = {}
