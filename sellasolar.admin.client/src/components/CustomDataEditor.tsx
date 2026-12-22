@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  Alert,
   Box,
   Button,
   IconButton,
@@ -275,13 +276,36 @@ export default function CustomDataEditor({
           setUndo(null)
         }}
         anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
-        message="Рядок видалено"
-        action={
-          <Button color="primary" size="small" onClick={undoRemove} sx={{ fontWeight: 700 }}>
-            Скасувати
-          </Button>
-        }
-      />
+      >
+        <Alert
+          severity="info"
+          variant="outlined"
+          onClose={() => setUndo(null)}
+          sx={{
+            width: '100%',
+            alignItems: 'center',
+            bgcolor: '#E8F1FE',
+            borderColor: 'rgba(47, 111, 237, 0.28)',
+            color: 'text.primary',
+            boxShadow: 2,
+            '& .MuiAlert-icon': { color: 'info.dark' },
+            '& .MuiAlert-action': { pt: 0, alignItems: 'center' },
+          }}
+          action={
+            <Button
+              color="primary"
+              size="small"
+              variant="text"
+              onClick={undoRemove}
+              sx={{ fontWeight: 700 }}
+            >
+              Скасувати
+            </Button>
+          }
+        >
+          Рядок видалено
+        </Alert>
+      </Snackbar>
     </Stack>
   )
 }

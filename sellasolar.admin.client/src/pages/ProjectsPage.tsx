@@ -83,6 +83,7 @@ function statusChip(status: ProjectStatus) {
 export default function ProjectsPage() {
   const theme = useTheme()
   const isMobile = useMediaQuery(theme.breakpoints.down('md'))
+  const phoneDialog = useMediaQuery(theme.breakpoints.down('sm'))
   const navigate = useNavigate()
 
   const [rows, setRows] = useState<ProjectListItem[]>([])
@@ -146,7 +147,6 @@ export default function ProjectsPage() {
         </Box>
       ),
     },
-    { field: 'customerName', headerName: 'Клієнт', flex: 1, minWidth: 140 },
     {
       field: 'assignedWorkerCount',
       headerName: 'Працівники',
@@ -374,11 +374,6 @@ export default function ProjectsPage() {
                               {row.hasPurchaseNeeds && (
                                 <Chip size="small" color="warning" label="Потрібно закупіти" />
                               )}
-                              <Chip
-                                size="small"
-                                variant="outlined"
-                                label={row.customerName || '—'}
-                              />
                             </Stack>
                           </CardContent>
                         </CardActionArea>
@@ -428,17 +423,22 @@ export default function ProjectsPage() {
           setCustomDataErrors(false)
         }}
         fullWidth
-        maxWidth="sm"
+        fullScreen={phoneDialog}
+        maxWidth="md"
+        PaperProps={
+          phoneDialog ? { sx: { display: 'flex', flexDirection: 'column', height: '100%' } } : undefined
+        }
       >
         <AppDialogTitle
           onClose={() => {
             setOpen(false)
             setCustomDataErrors(false)
           }}
+          sx={phoneDialog ? { flexShrink: 0 } : undefined}
         >
           Новий проект
         </AppDialogTitle>
-        <DialogContent>
+        <DialogContent sx={phoneDialog ? { flex: 1, minHeight: 0, overflow: 'auto' } : undefined}>
           <Stack spacing={2} mt={1}>
             <TextField
               label="Назва"
@@ -481,28 +481,34 @@ export default function ProjectsPage() {
               value={form.customerName}
               onChange={(e) => setForm({ ...form, customerName: e.target.value })}
             />
-            <TextField
-              label="Телефон клієнта"
-              required
-              fullWidth
-              value={form.customerPhone}
-              onChange={(e) =>
-                setForm({ ...form, customerPhone: applyPhoneInputChange(e.target.value) })
-              }
-              type="tel"
-              inputMode="numeric"
-              autoComplete="tel"
-              placeholder="098 244 11 70"
-              helperText={phoneInputHelperText(form.customerPhone)}
-              error={hasInvalidNumericChars(form.customerPhone)}
-              inputProps={{ pattern: '[0-9 ]*' }}
-            />
-            <TextField
-              label="Email клієнта"
-              fullWidth
-              value={form.customerEmail}
-              onChange={(e) => setForm({ ...form, customerEmail: e.target.value })}
-            />
+            <Stack
+              direction={{ xs: 'column', sm: 'row' }}
+              spacing={2}
+              alignItems={{ sm: 'flex-start' }}
+            >
+              <TextField
+                label="Телефон клієнта"
+                required
+                fullWidth
+                value={form.customerPhone}
+                onChange={(e) =>
+                  setForm({ ...form, customerPhone: applyPhoneInputChange(e.target.value) })
+                }
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel"
+                placeholder="098 244 11 70"
+                helperText={phoneInputHelperText(form.customerPhone)}
+                error={hasInvalidNumericChars(form.customerPhone)}
+                inputProps={{ pattern: '[0-9 ]*' }}
+              />
+              <TextField
+                label="Email клієнта"
+                fullWidth
+                value={form.customerEmail}
+                onChange={(e) => setForm({ ...form, customerEmail: e.target.value })}
+              />
+            </Stack>
             <CustomDataEditor
               rows={form.customData}
               onChange={(customData) => {
@@ -514,7 +520,7 @@ export default function ProjectsPage() {
             />
           </Stack>
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={phoneDialog ? { flexShrink: 0 } : undefined}>
           <Button
             variant="text"
             onClick={() => {

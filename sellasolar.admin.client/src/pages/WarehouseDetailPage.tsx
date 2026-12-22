@@ -22,7 +22,6 @@ import {
   TableHead,
   TableRow,
   TextField,
-  Tooltip,
   Typography,
   useMediaQuery,
   useTheme,
@@ -31,7 +30,9 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import DeleteIcon from '@mui/icons-material/Delete'
 import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
+import AddIcon from '@mui/icons-material/Add'
 import AddBoxOutlinedIcon from '@mui/icons-material/AddBoxOutlined'
+import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined'
 import { warehouseApi } from '../api'
 import type { InventoryCurrency, WarehouseItemDetail, WarehouseStockLot } from '../api/types'
 import {
@@ -56,6 +57,8 @@ export default function WarehouseDetailPage() {
   const navigate = useNavigate()
   const theme = useTheme()
   const isMobile = useMediaQuery(theme.breakpoints.down('md'))
+  const isSmUp = useMediaQuery(theme.breakpoints.up('sm'))
+  const phoneDialog = !isSmUp
   const [item, setItem] = useState<WarehouseItemDetail | null>(null)
   const [categories, setCategories] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -65,6 +68,7 @@ export default function WarehouseDetailPage() {
   const [lotPendingDelete, setLotPendingDelete] = useState<WarehouseStockLot | null>(null)
   const [lotInUse, setLotInUse] = useState<WarehouseStockLot | null>(null)
   const [lotEditSell, setLotEditSell] = useState<WarehouseStockLot | null>(null)
+  const [lotViewId, setLotViewId] = useState<number | null>(null)
   const [lotSellPrice, setLotSellPrice] = useState('')
   const [deletingLot, setDeletingLot] = useState(false)
   const [itemDeleteOpen, setItemDeleteOpen] = useState(false)
@@ -122,7 +126,8 @@ export default function WarehouseDetailPage() {
   }
 
   const openReceive = () => {
-    if (!item?.currency) {
+    if (!item) return
+    if (!item.currency) {
       setError('Спочатку вкажіть валюту позиції (Редагувати).')
       return
     }
@@ -139,6 +144,10 @@ export default function WarehouseDetailPage() {
   const openEditSellPrice = (lot: WarehouseStockLot) => {
     setLotEditSell(lot)
     setLotSellPrice(lot.unitSellPrice != null ? String(lot.unitSellPrice) : '')
+  }
+
+  const openLotView = (lot: WarehouseStockLot) => {
+    setLotViewId(lot.lotId)
   }
 
   const persistEdit = async () => {
@@ -182,10 +191,13 @@ export default function WarehouseDetailPage() {
     await persistEdit()
   }
 
-  const money = (value?: number | null) =>
-    item?.currency ? formatMoney(value, item.currency) : formatNumber(value)
+  const money = (value?: number | null) => formatMoney(value, item?.currency ?? undefined)
 
   const saveReceive = async () => {
+    if (!item?.currency) {
+      setError(inventoryLabels.currencyRequired)
+      return
+    }
     const quantity = Number(receiveForm.quantity)
     const unitCost = Number(receiveForm.unitCost)
     const unitSellPrice = Number(receiveForm.unitSellPrice)
@@ -218,7 +230,7 @@ export default function WarehouseDetailPage() {
       setItem(updated ?? null)
       setReceiveOpen(false)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не вдалося додати на склад')
+      setError(err instanceof Error ? err.message : 'Не вдалося додати партію')
     } finally {
       setSaving(false)
     }
@@ -291,6 +303,8 @@ export default function WarehouseDetailPage() {
     if (error) return <Alert severity="error">{error}</Alert>
     return <DetailPageSkeleton panels={3} fieldsPerPanel={4} />
   }
+
+  const lotView = lotViewId == null ? null : (item.lots.find((lot) => lot.lotId === lotViewId) ?? null)
 
   const headerMenuItems: RowActionItem[] = [
     {
@@ -368,8 +382,15 @@ export default function WarehouseDetailPage() {
           <Typography variant="subtitle1" fontWeight={800} sx={{ letterSpacing: '-0.01em' }}>
             {inventoryLabels.lots}
           </Typography>
-          <Button size="small" variant="outlined" onClick={openReceive}>
-            {inventoryLabels.receive}
+          <Button
+            variant="contained"
+            color="primary"
+            size={isSmUp ? 'medium' : 'small'}
+            onClick={openReceive}
+            aria-label={inventoryLabels.receive}
+            sx={!isSmUp ? { minWidth: 0, px: 1, flexShrink: 0, borderRadius: 1.5 } : undefined}
+          >
+            {isSmUp ? inventoryLabels.receive : <AddIcon />}
           </Button>
         </Stack>
         {item.lots.length === 0 ? (
@@ -379,46 +400,50 @@ export default function WarehouseDetailPage() {
             <Table size="small">
               <TableHead>
                 <TableRow>
-                  <TableCell>Дата додавання на склад</TableCell>
+                  <TableCell>Дата додавання</TableCell>
+                  <TableCell align="right">{inventoryLabels.available}</TableCell>
                   <TableCell align="right">{inventoryLabels.unitCost}</TableCell>
                   <TableCell align="right">{inventoryLabels.unitSellPrice}</TableCell>
-                  <TableCell align="right">{inventoryLabels.onHand}</TableCell>
-                  <TableCell align="right">{inventoryLabels.reserved}</TableCell>
-                  <TableCell align="right">{inventoryLabels.available}</TableCell>
-                  <TableCell>Постачальник</TableCell>
-                  <TableCell align="right" width={96} />
+                  <TableCell align="right" width={56} />
                 </TableRow>
               </TableHead>
               <TableBody>
                 {item.lots.map((lot) => (
-                  <TableRow key={lot.lotId}>
+                  <TableRow
+                    key={lot.lotId}
+                    hover
+                    onClick={() => openLotView(lot)}
+                    sx={{ cursor: 'pointer' }}
+                  >
                     <TableCell>{formatDateTime(lot.receivedAt)}</TableCell>
+                    <TableCell align="right">{formatNumber(lot.quantityFree)}</TableCell>
                     <TableCell align="right">{money(lot.unitCost)}</TableCell>
                     <TableCell align="right">{money(lot.unitSellPrice)}</TableCell>
-                    <TableCell align="right">{formatNumber(lot.quantityOnHand)}</TableCell>
-                    <TableCell align="right">{formatNumber(lot.quantityReserved)}</TableCell>
-                    <TableCell align="right">{formatNumber(lot.quantityFree)}</TableCell>
-                    <TableCell>{lot.supplier || '—'}</TableCell>
                     <TableCell align="right">
-                      <Tooltip title={inventoryLabels.editSellPrice}>
-                        <IconButton
-                          size="small"
-                          aria-label={inventoryLabels.editSellPrice}
-                          onClick={() => openEditSellPrice(lot)}
-                        >
-                          <EditOutlinedIcon fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
-                      <Tooltip title={inventoryLabels.deleteLot}>
-                        <IconButton
-                          size="small"
-                          color="error"
-                          aria-label={inventoryLabels.deleteLot}
-                          onClick={() => requestDeleteLot(lot)}
-                        >
-                          <DeleteIcon fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
+                      <RowActionsMenu
+                        items={[
+                          {
+                            key: 'view',
+                            label: 'Переглянути',
+                            icon: <VisibilityOutlinedIcon fontSize="small" />,
+                            onClick: () => openLotView(lot),
+                          },
+                          {
+                            key: 'edit-sell',
+                            label: inventoryLabels.editSellPrice,
+                            icon: <EditOutlinedIcon fontSize="small" />,
+                            onClick: () => openEditSellPrice(lot),
+                          },
+                          { kind: 'divider', key: 'del-div' },
+                          {
+                            key: 'delete',
+                            label: 'Видалити',
+                            icon: <DeleteIcon fontSize="small" />,
+                            onClick: () => requestDeleteLot(lot),
+                            tone: 'danger',
+                          },
+                        ]}
+                      />
                     </TableCell>
                   </TableRow>
                 ))}
@@ -430,7 +455,7 @@ export default function WarehouseDetailPage() {
 
       <DetailPanel>
         <Typography variant="subtitle1" fontWeight={800} mb={1.75} sx={{ letterSpacing: '-0.01em' }}>
-          Використовується в проектах
+          Використання у проектах
         </Typography>
         <Stack spacing={1.5}>
           {item.projects.map((p) => (
@@ -563,11 +588,28 @@ export default function WarehouseDetailPage() {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={receiveOpen} onClose={() => !saving && setReceiveOpen(false)} fullWidth maxWidth="sm">
-        <AppDialogTitle onClose={() => setReceiveOpen(false)} closeDisabled={saving}>
+      <Dialog
+        open={receiveOpen}
+        onClose={() => !saving && setReceiveOpen(false)}
+        fullWidth
+        fullScreen={phoneDialog}
+        maxWidth="sm"
+        slotProps={{
+          paper: {
+            sx: phoneDialog
+              ? { display: 'flex', flexDirection: 'column', height: '100%' }
+              : undefined,
+          },
+        }}
+      >
+        <AppDialogTitle
+          onClose={() => setReceiveOpen(false)}
+          closeDisabled={saving}
+          sx={phoneDialog ? { flexShrink: 0 } : undefined}
+        >
           {inventoryLabels.receiveStock}
         </AppDialogTitle>
-        <DialogContent>
+        <DialogContent sx={phoneDialog ? { flex: 1, minHeight: 0, overflow: 'auto' } : undefined}>
           <Stack spacing={2} mt={1}>
             <Typography variant="body2" color="text.secondary">
               {inventoryLabels.receiveHint}
@@ -580,6 +622,12 @@ export default function WarehouseDetailPage() {
               value={receiveForm.quantity}
               onChange={(e) => setReceiveForm({ ...receiveForm, quantity: e.target.value })}
               inputProps={{ min: 0.01, step: 'any' }}
+            />
+            <TextField
+              label={inventoryLabels.currency}
+              value={getCurrencyLabel(item.currency)}
+              fullWidth
+              InputProps={{ readOnly: true }}
             />
             <TextField
               label={inventoryLabels.unitCost}
@@ -630,7 +678,7 @@ export default function WarehouseDetailPage() {
             />
           </Stack>
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={phoneDialog ? { flexShrink: 0 } : undefined}>
           <Button variant="text" onClick={() => setReceiveOpen(false)} disabled={saving}>
             Скасувати
           </Button>
@@ -647,6 +695,95 @@ export default function WarehouseDetailPage() {
             }
           >
             {inventoryLabels.receive}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={lotView != null}
+        onClose={() => setLotViewId(null)}
+        fullWidth
+        fullScreen={phoneDialog}
+        maxWidth="sm"
+        slotProps={{
+          paper: {
+            sx: phoneDialog
+              ? { display: 'flex', flexDirection: 'column', height: '100%' }
+              : undefined,
+          },
+        }}
+      >
+        <AppDialogTitle
+          onClose={() => setLotViewId(null)}
+          sx={phoneDialog ? { flexShrink: 0 } : undefined}
+        >
+          Партія
+        </AppDialogTitle>
+        <DialogContent sx={phoneDialog ? { flex: 1, minHeight: 0, overflow: 'auto' } : undefined}>
+          {lotView ? (
+            <Stack spacing={2} mt={1}>
+              <TextField
+                label="Дата додавання"
+                value={formatDateTime(lotView.receivedAt)}
+                fullWidth
+                InputProps={{ readOnly: true }}
+              />
+              <TextField
+                label={inventoryLabels.currency}
+                value={getCurrencyLabel(item.currency)}
+                fullWidth
+                InputProps={{ readOnly: true }}
+              />
+              <TextField
+                label={inventoryLabels.onHand}
+                value={`${formatNumber(lotView.quantityOnHand)} ${item.unit}`}
+                fullWidth
+                InputProps={{ readOnly: true }}
+              />
+              <TextField
+                label={inventoryLabels.reserved}
+                value={`${formatNumber(lotView.quantityReserved)} ${item.unit}`}
+                fullWidth
+                InputProps={{ readOnly: true }}
+              />
+              <TextField
+                label={inventoryLabels.available}
+                value={`${formatNumber(lotView.quantityFree)} ${item.unit}`}
+                fullWidth
+                InputProps={{ readOnly: true }}
+              />
+              <TextField
+                label={inventoryLabels.unitCost}
+                value={money(lotView.unitCost)}
+                fullWidth
+                InputProps={{ readOnly: true }}
+              />
+              <TextField
+                label={inventoryLabels.unitSellPrice}
+                value={money(lotView.unitSellPrice)}
+                fullWidth
+                InputProps={{ readOnly: true }}
+              />
+              <TextField
+                label="Постачальник"
+                value={lotView.supplier || '—'}
+                fullWidth
+                InputProps={{ readOnly: true }}
+              />
+              <TextField
+                label="Примітки"
+                value={lotView.notes || '—'}
+                multiline
+                minRows={2}
+                fullWidth
+                InputProps={{ readOnly: true }}
+              />
+            </Stack>
+          ) : null}
+        </DialogContent>
+        <DialogActions sx={phoneDialog ? { flexShrink: 0 } : undefined}>
+          <Button variant="contained" color="primary" onClick={() => setLotViewId(null)}>
+            Закрити
           </Button>
         </DialogActions>
       </Dialog>

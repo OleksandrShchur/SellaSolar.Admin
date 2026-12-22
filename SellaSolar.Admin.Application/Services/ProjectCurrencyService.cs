@@ -36,6 +36,8 @@ public class ProjectCurrencyService
             normalized = Currencies.Normalize(currency);
         }
 
+        EnsureRatesMutable(project);
+
         var previous = project.Currency;
         project.Currency = normalized;
         project.UpdatedAt = DateTime.UtcNow;
@@ -73,6 +75,9 @@ public class ProjectCurrencyService
         if (string.IsNullOrWhiteSpace(project.Currency))
             throw new ValidationException("Спочатку оберіть валюту проєкту для акту.");
 
+        if (forceRefresh)
+            EnsureRatesMutable(project);
+
         if (project.UseManualExchangeRates)
         {
             if (forceRefresh)
@@ -98,6 +103,8 @@ public class ProjectCurrencyService
         if (string.IsNullOrWhiteSpace(project.Currency))
             throw new ValidationException("Спочатку оберіть валюту проєкту для акту.");
 
+        EnsureRatesMutable(project);
+
         if (request.UseManualExchangeRates)
         {
             EnableManualMode(project);
@@ -109,6 +116,13 @@ public class ProjectCurrencyService
         }
 
         await DisableManualModeAsync(project, ct);
+    }
+
+    private static void EnsureRatesMutable(Project project)
+    {
+        if (project.Status == ProjectStatuses.Completed)
+            throw new ValidationException(
+                "На завершеному проєкті не можна змінювати курси або отримувати актуальні. Спочатку поверніть проєкт у роботу.");
     }
 
     public static IReadOnlyList<string> CollectNeededFromCurrencies(Project project, string projectCurrency)

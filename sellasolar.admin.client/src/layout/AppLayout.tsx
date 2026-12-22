@@ -41,11 +41,11 @@ const DRAWER_WIDTH = 260
 const DRAWER_WIDTH_COLLAPSED = 72
 
 function sectionTitle(pathname: string): string {
-  if (pathname.startsWith('/users')) return 'Співробітники'
+  if (pathname.startsWith('/users')) return 'Штат'
   if (pathname.startsWith('/my-jobs')) return 'Мої завдання'
   if (pathname.startsWith('/warehouse')) return 'Склад'
   if (pathname.startsWith('/projects')) return 'Проекти'
-  if (pathname.startsWith('/settings')) return 'Налаштування'
+  if (pathname.startsWith('/settings')) return 'Параметри'
   return 'Внутрішня CRM'
 }
 
@@ -67,14 +67,14 @@ export default function AppLayout() {
       items.push({ to: '/my-jobs', label: 'Мої завдання', icon: <AssignmentIndIcon /> })
     } else {
       if (hasRole('Admin')) {
-        items.push({ to: '/users', label: 'Співробітники', icon: <GroupsIcon /> })
+        items.push({ to: '/users', label: 'Штат', icon: <GroupsIcon /> })
       }
       items.push(
         { to: '/projects', label: 'Проекти', icon: <FolderSpecialIcon /> },
         { to: '/warehouse', label: 'Склад', icon: <WarehouseIcon /> },
       )
       if (hasRole('Admin')) {
-        items.push({ to: '/settings', label: 'Налаштування', icon: <SettingsOutlinedIcon /> })
+        items.push({ to: '/settings', label: 'Параметри', icon: <SettingsOutlinedIcon /> })
       }
     }
     return items
@@ -279,7 +279,7 @@ export default function AppLayout() {
                   <SettingsOutlinedIcon fontSize="small" />
                 </ListItemIcon>
                 <ListItemText
-                  primary="Налаштування"
+                  primary="Параметри"
                   primaryTypographyProps={{ fontSize: '0.875rem', fontWeight: 500 }}
                 />
               </MenuItem>

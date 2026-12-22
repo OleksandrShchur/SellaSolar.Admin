@@ -88,6 +88,7 @@ const emptyCreate = {
 export default function UsersPage() {
   const theme = useTheme()
   const isMobile = useMediaQuery(theme.breakpoints.down('md'))
+  const phoneDialog = useMediaQuery(theme.breakpoints.down('sm'))
   const navigate = useNavigate()
 
   const [rows, setRows] = useState<UserListItem[]>([])
@@ -648,9 +649,23 @@ export default function UsersPage() {
         </Box>
       )}
 
-      <Dialog open={createOpen} onClose={() => setCreateOpen(false)} fullWidth maxWidth="sm">
-        <AppDialogTitle onClose={() => setCreateOpen(false)}>Новий співробітник</AppDialogTitle>
-        <DialogContent>
+      <Dialog
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        fullWidth
+        fullScreen={phoneDialog}
+        maxWidth="sm"
+        PaperProps={
+          phoneDialog ? { sx: { display: 'flex', flexDirection: 'column', height: '100%' } } : undefined
+        }
+      >
+        <AppDialogTitle
+          onClose={() => setCreateOpen(false)}
+          sx={phoneDialog ? { flexShrink: 0 } : undefined}
+        >
+          Новий співробітник
+        </AppDialogTitle>
+        <DialogContent sx={phoneDialog ? { flex: 1, minHeight: 0, overflow: 'auto' } : undefined}>
           <Stack spacing={2} sx={{ mt: 1 }}>
             <TextField
               label="Повне ім'я"
@@ -692,7 +707,7 @@ export default function UsersPage() {
             )}
           </Stack>
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={phoneDialog ? { flexShrink: 0 } : undefined}>
           <Button variant="text" onClick={() => setCreateOpen(false)}>
             Скасувати
           </Button>
