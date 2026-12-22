@@ -6,7 +6,6 @@ import {
   Dialog,
   DialogActions,
   DialogContent,
-  DialogTitle,
   IconButton,
   LinearProgress,
   Stack,
@@ -16,6 +15,7 @@ import {
 import CloseIcon from '@mui/icons-material/Close'
 import ReplayIcon from '@mui/icons-material/Replay'
 import { projectsApi } from '../api'
+import AppDialogTitle from './AppDialogTitle'
 import { nestedCardPad } from './DetailPanel'
 import { formatFileSize } from '../utils/labels'
 
@@ -180,7 +180,9 @@ export default function PhotoUploadDialog({ open, projectId, files, onClose, onC
 
   return (
     <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm">
-      <DialogTitle>Завантаження фото</DialogTitle>
+      <AppDialogTitle onClose={handleClose} closeDisabled={isBusy}>
+        Завантаження фото
+      </AppDialogTitle>
       <DialogContent dividers>
         <Stack spacing={2}>
           {truncated && (

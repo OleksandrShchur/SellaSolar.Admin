@@ -8,7 +8,6 @@ import {
   Dialog,
   DialogActions,
   DialogContent,
-  DialogTitle,
   FormControl,
   IconButton,
   InputLabel,
@@ -52,6 +51,7 @@ import {
   phoneInputHelperText,
   toTelHref,
 } from '../utils/labels'
+import AppDialogTitle from '../components/AppDialogTitle'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { DetailField, DetailFieldGrid, DetailPanel, nestedCardPad } from '../components/DetailPanel'
 import { CardListSkeleton, DetailPageSkeleton } from '../components/PageSkeletons'
@@ -563,7 +563,7 @@ export default function UserDetailPage() {
       </DetailPanel>
 
       <Dialog open={editOpen} onClose={() => setEditOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Редагування співробітника</DialogTitle>
+        <AppDialogTitle onClose={() => setEditOpen(false)}>Редагування співробітника</AppDialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             <TextField
@@ -653,7 +653,7 @@ export default function UserDetailPage() {
       </Dialog>
 
       <Dialog open={resetOpen} onClose={() => setResetOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Скидання пароля</DialogTitle>
+        <AppDialogTitle onClose={() => setResetOpen(false)}>Скидання пароля</AppDialogTitle>
         <DialogContent>
           <TextField
             sx={{ mt: 1 }}

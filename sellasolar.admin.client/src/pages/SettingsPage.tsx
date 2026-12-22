@@ -13,7 +13,6 @@ import {
   Dialog,
   DialogActions,
   DialogContent,
-  DialogTitle,
   Divider,
   IconButton,
   Snackbar,
@@ -31,6 +30,7 @@ import DownloadIcon from '@mui/icons-material/Download'
 import { useSettings } from '../settings/SettingsContext'
 import { settingsApi } from '../api'
 import type { UpdateAppSettingsRequest } from '../api/types'
+import AppDialogTitle from '../components/AppDialogTitle'
 import {
   DetailField,
   DetailFieldGrid,
@@ -500,7 +500,9 @@ export default function SettingsPage() {
           },
         }}
       >
-        <DialogTitle sx={{ flexShrink: 0 }}>Акт приймання-передачі</DialogTitle>
+        <AppDialogTitle onClose={handleClosePdfPreview} sx={{ flexShrink: 0 }}>
+          Акт приймання-передачі
+        </AppDialogTitle>
         <DialogContent
           sx={{
             pt: 1,

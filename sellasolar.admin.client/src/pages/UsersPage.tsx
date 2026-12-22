@@ -11,7 +11,6 @@ import {
   Dialog,
   DialogActions,
   DialogContent,
-  DialogTitle,
   FormControl,
   IconButton,
   InputAdornment,
@@ -53,6 +52,7 @@ import {
   phoneInputHelperText,
 } from '../utils/labels'
 import AddFab from '../components/AddFab'
+import AppDialogTitle from '../components/AppDialogTitle'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { CardListSkeleton } from '../components/PageSkeletons'
 import RowActionsMenu, { type RowActionItem } from '../components/RowActionsMenu'
@@ -649,7 +649,7 @@ export default function UsersPage() {
       )}
 
       <Dialog open={createOpen} onClose={() => setCreateOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Новий співробітник</DialogTitle>
+        <AppDialogTitle onClose={() => setCreateOpen(false)}>Новий співробітник</AppDialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             <TextField
@@ -713,7 +713,7 @@ export default function UsersPage() {
       </Dialog>
 
       <Dialog open={editOpen} onClose={() => setEditOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Редагування співробітника</DialogTitle>
+        <AppDialogTitle onClose={() => setEditOpen(false)}>Редагування співробітника</AppDialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             <TextField
@@ -764,7 +764,7 @@ export default function UsersPage() {
       </Dialog>
 
       <Dialog open={resetOpen} onClose={() => setResetOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Скидання пароля</DialogTitle>
+        <AppDialogTitle onClose={() => setResetOpen(false)}>Скидання пароля</AppDialogTitle>
         <DialogContent>
           <TextField
             sx={{ mt: 1 }}

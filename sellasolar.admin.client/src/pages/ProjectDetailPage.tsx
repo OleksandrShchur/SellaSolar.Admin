@@ -10,7 +10,6 @@ import {
   Dialog,
   DialogActions,
   DialogContent,
-  DialogTitle,
   FormControl,
   IconButton,
   InputAdornment,
@@ -75,6 +74,7 @@ import {
   toTelHref,
 } from '../utils/labels'
 import { useAuth } from '../auth/AuthContext'
+import AppDialogTitle from '../components/AppDialogTitle'
 import ConfirmDialog from '../components/ConfirmDialog'
 import CustomDataEditor, {
   isCustomDataValid,
@@ -152,6 +152,23 @@ function collectLotAllocations(qtyByLot: Record<number, string>) {
     .filter((a) => Number.isFinite(a.quantity) && a.quantity > 0)
 }
 
+function LotFact({ label, value }: { label: string; value: string }) {
+  return (
+    <>
+      <Typography variant="body2" color="text.secondary">
+        {label}
+      </Typography>
+      <Typography
+        variant="body2"
+        fontWeight={600}
+        sx={{ fontVariantNumeric: 'tabular-nums', minWidth: 0 }}
+      >
+        {value}
+      </Typography>
+    </>
+  )
+}
+
 function LotAllocationFields({
   lots,
   qtyByLot,
@@ -197,28 +214,40 @@ function LotAllocationFields({
           >
             <Stack
               direction={{ xs: 'column', sm: 'row' }}
-              spacing={1.5}
-              alignItems={{ sm: 'center' }}
+              spacing={2}
+              alignItems={{ sm: 'flex-start' }}
             >
-              <Box flex={1}>
-                <Typography fontWeight={600}>
-                  {formatDateTime(lot.receivedAt)} · {inventoryLabels.unitCost}:{' '}
-                  {formatNumber(lot.unitCost)}
-                  {' · '}
-                  {inventoryLabels.unitSellPrice}:{' '}
-                  {lot.unitSellPrice != null ? formatNumber(lot.unitSellPrice) : '—'}
+              <Box
+                sx={{
+                  flex: 1,
+                  minWidth: 0,
+                  display: 'grid',
+                  gridTemplateColumns: 'max-content minmax(0, 1fr)',
+                  columnGap: 2.5,
+                  rowGap: 0.75,
+                  alignItems: 'baseline',
+                }}
+              >
+                <Typography fontWeight={700} sx={{ gridColumn: '1 / -1' }}>
+                  {formatDateTime(lot.receivedAt)}
                 </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  {inventoryLabels.onHand}: {formatNumber(lot.quantityOnHand)} ·{' '}
-                  {inventoryLabels.freeOnLot}: {formatNumber(max)}
-                  {lot.supplier ? ` · ${lot.supplier}` : ''}
-                </Typography>
+                <LotFact label={inventoryLabels.unitCost} value={formatNumber(lot.unitCost)} />
+                <LotFact
+                  label={inventoryLabels.unitSellPrice}
+                  value={lot.unitSellPrice != null ? formatNumber(lot.unitSellPrice) : '—'}
+                />
+                <LotFact
+                  label={inventoryLabels.onHand}
+                  value={formatNumber(lot.quantityOnHand)}
+                />
+                <LotFact label={inventoryLabels.freeOnLot} value={formatNumber(max)} />
+                {lot.supplier ? <LotFact label="Постачальник" value={lot.supplier} /> : null}
               </Box>
               <TextField
                 label="Кількість"
                 type="number"
                 size="small"
-                sx={{ width: { xs: '100%', sm: 140 } }}
+                sx={{ width: { xs: '100%', sm: 160 }, flexShrink: 0 }}
                 value={qtyByLot[lot.lotId] ?? ''}
                 onChange={(e) => onQtyChange(lot.lotId, e.target.value)}
                 inputProps={{ min: 0, max, step: 'any' }}
@@ -2262,8 +2291,23 @@ export default function ProjectDetailPage() {
         </Box>
       </DetailPanel>
 
-      <Dialog open={editOpen} onClose={() => setEditOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Редагувати проект</DialogTitle>
+      <Dialog
+        open={editOpen}
+        onClose={() => {
+          setEditOpen(false)
+          setEditCustomDataErrors(false)
+        }}
+        fullWidth
+        maxWidth="sm"
+      >
+        <AppDialogTitle
+          onClose={() => {
+            setEditOpen(false)
+            setEditCustomDataErrors(false)
+          }}
+        >
+          Редагувати проект
+        </AppDialogTitle>
         <DialogContent>
           <Stack spacing={2} mt={1}>
             <TextField
@@ -2397,9 +2441,22 @@ export default function ProjectDetailPage() {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={itemOpen} onClose={closeAddItem} fullWidth maxWidth="sm">
-        <DialogTitle>Додати матеріал</DialogTitle>
-        <DialogContent>
+      <Dialog
+        open={itemOpen}
+        onClose={closeAddItem}
+        fullWidth
+        fullScreen={!isSmUp}
+        maxWidth="md"
+        PaperProps={{
+          sx: !isSmUp
+            ? { display: 'flex', flexDirection: 'column', height: '100%' }
+            : undefined,
+        }}
+      >
+        <AppDialogTitle onClose={closeAddItem} closeDisabled={addItemSaving} sx={{ flexShrink: 0 }}>
+          Додати матеріал
+        </AppDialogTitle>
+        <DialogContent sx={!isSmUp ? { flex: 1, minHeight: 0, overflow: 'auto' } : undefined}>
           <Stack spacing={2} mt={1}>
             {addItemError && (
               <Alert severity="error" onClose={() => setAddItemError(null)}>
@@ -2528,14 +2585,9 @@ export default function ProjectDetailPage() {
                 />
               )
             )}
-            <Typography variant="body2" color="text.secondary">
-              {itemMode === 'catalog'
-                ? 'Розподіл по партіях необовʼязковий. Якщо залишити кількості порожніми: для однієї партії вільний залишок розподілиться автоматично, для кількох рядок залишиться «Потрібно розподілити». Списання зі складу — лише після завершення проекту.'
-                : 'Новий матеріал з’явиться в каталозі складу з кількістю 0 (якщо ще немає з такою назвою), буде позначено як «Потрібно закупіти» і стане доступним для інших проектів у списку «Зі складу».'}
-            </Typography>
           </Stack>
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={{ flexShrink: 0 }}>
           <Button variant="text" onClick={closeAddItem} disabled={addItemSaving}>
             Скасувати
           </Button>
@@ -2563,13 +2615,19 @@ export default function ProjectDetailPage() {
         open={editItemOpen}
         onClose={closeEditItem}
         fullWidth
-        maxWidth={allocItem && canAllocateLots(allocItem) ? 'sm' : 'xs'}
+        fullScreen={!isSmUp}
+        maxWidth="md"
+        PaperProps={{
+          sx: !isSmUp
+            ? { display: 'flex', flexDirection: 'column', height: '100%' }
+            : undefined,
+        }}
       >
-        <DialogTitle>
+        <AppDialogTitle onClose={closeEditItem} closeDisabled={editItemSaving} sx={{ flexShrink: 0 }}>
           Редагувати
           {allocItem ? ` — ${allocItem.name}` : ''}
-        </DialogTitle>
-        <DialogContent>
+        </AppDialogTitle>
+        <DialogContent sx={!isSmUp ? { flex: 1, minHeight: 0, overflow: 'auto' } : undefined}>
           <Stack spacing={2} mt={1}>
             {allocError && (
               <Alert severity="error" onClose={() => setAllocError(null)}>
@@ -2613,7 +2671,7 @@ export default function ProjectDetailPage() {
             )}
           </Stack>
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={{ flexShrink: 0 }}>
           <Button variant="text" onClick={closeEditItem} disabled={editItemSaving}>
             Скасувати
           </Button>
@@ -2629,7 +2687,7 @@ export default function ProjectDetailPage() {
       </Dialog>
 
       <Dialog open={workerOpen} onClose={() => setWorkerOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Призначити працівника</DialogTitle>
+        <AppDialogTitle onClose={() => setWorkerOpen(false)}>Призначити працівника</AppDialogTitle>
         <DialogContent>
           <Stack spacing={2} mt={1}>
             <FormControl fullWidth>
@@ -2683,7 +2741,14 @@ export default function ProjectDetailPage() {
         fullWidth
         maxWidth="sm"
       >
-        <DialogTitle>{editingExpense ? 'Редагувати витрату' : 'Додати витрату'}</DialogTitle>
+        <AppDialogTitle
+          onClose={() => {
+            if (!expenseSaving) setExpenseOpen(false)
+          }}
+          closeDisabled={expenseSaving}
+        >
+          {editingExpense ? 'Редагувати витрату' : 'Додати витрату'}
+        </AppDialogTitle>
         <DialogContent>
           <Stack spacing={2} mt={1}>
             <TextField
@@ -2786,7 +2851,9 @@ export default function ProjectDetailPage() {
         fullWidth
         maxWidth="xs"
       >
-        <DialogTitle>{projectLabels.deleteBlockedTitle}</DialogTitle>
+        <AppDialogTitle onClose={() => setProjectDeleteBlockedOpen(false)}>
+          {projectLabels.deleteBlockedTitle}
+        </AppDialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary">
             {projectLabels.deleteBlockedHint}
@@ -2846,7 +2913,9 @@ export default function ProjectDetailPage() {
         fullWidth
         maxWidth="xs"
       >
-        <DialogTitle>{inventoryLabels.generateReportBlockedTitle}</DialogTitle>
+        <AppDialogTitle onClose={() => setReportBlockedOpen(false)}>
+          {inventoryLabels.generateReportBlockedTitle}
+        </AppDialogTitle>
         <DialogContent>
           <Stack spacing={2}>
             <Typography variant="body2" color="text.secondary">
@@ -2918,7 +2987,9 @@ export default function ProjectDetailPage() {
           },
         }}
       >
-        <DialogTitle sx={{ flexShrink: 0 }}>{inventoryLabels.generateReportTitle}</DialogTitle>
+        <AppDialogTitle onClose={closeReportPreview} sx={{ flexShrink: 0 }}>
+          {inventoryLabels.generateReportTitle}
+        </AppDialogTitle>
         <DialogContent
           sx={{
             pt: 1,

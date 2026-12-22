@@ -9,7 +9,6 @@ import {
   Dialog,
   DialogActions,
   DialogContent,
-  DialogTitle,
   FormControl,
   IconButton,
   InputLabel,
@@ -44,6 +43,7 @@ import {
   inventoryLabels,
   renderInventoryCurrencySelectValue,
 } from '../utils/labels'
+import AppDialogTitle from '../components/AppDialogTitle'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { DetailField, DetailFieldGrid, DetailPanel, nestedCardPad } from '../components/DetailPanel'
 import { DetailPageSkeleton } from '../components/PageSkeletons'
@@ -476,7 +476,7 @@ export default function WarehouseDetailPage() {
       </DetailPanel>
 
       <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Редагувати позицію</DialogTitle>
+        <AppDialogTitle onClose={() => setOpen(false)}>Редагувати позицію</AppDialogTitle>
         <DialogContent>
           <Stack spacing={2} mt={1}>
             <TextField
@@ -564,7 +564,9 @@ export default function WarehouseDetailPage() {
       </Dialog>
 
       <Dialog open={receiveOpen} onClose={() => !saving && setReceiveOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>{inventoryLabels.receiveStock}</DialogTitle>
+        <AppDialogTitle onClose={() => setReceiveOpen(false)} closeDisabled={saving}>
+          {inventoryLabels.receiveStock}
+        </AppDialogTitle>
         <DialogContent>
           <Stack spacing={2} mt={1}>
             <Typography variant="body2" color="text.secondary">
@@ -655,7 +657,9 @@ export default function WarehouseDetailPage() {
         fullWidth
         maxWidth="xs"
       >
-        <DialogTitle>{inventoryLabels.editSellPrice}</DialogTitle>
+        <AppDialogTitle onClose={() => setLotEditSell(null)} closeDisabled={saving}>
+          {inventoryLabels.editSellPrice}
+        </AppDialogTitle>
         <DialogContent>
           <Stack spacing={2} mt={1}>
             <TextField
@@ -733,7 +737,9 @@ export default function WarehouseDetailPage() {
       />
 
       <Dialog open={Boolean(lotInUse)} onClose={() => setLotInUse(null)} fullWidth maxWidth="sm">
-        <DialogTitle>{inventoryLabels.deleteLotInUseTitle}</DialogTitle>
+        <AppDialogTitle onClose={() => setLotInUse(null)}>
+          {inventoryLabels.deleteLotInUseTitle}
+        </AppDialogTitle>
         <DialogContent>
           <Stack spacing={1.5} mt={0.5}>
             <Typography variant="body2" color="text.secondary">
