@@ -142,6 +142,16 @@ function materialCoverage(item: ProjectItem) {
   return { toOrder, unallocated }
 }
 
+/** Lower rank = more urgent. Completed projects keep the API name order. */
+function materialAttentionRank(item: ProjectItem, projectStatus: ProjectStatus): number {
+  if (projectStatus === 'Completed') return 0
+  if (item.isNonCatalog) return 0
+  const { toOrder, unallocated } = materialCoverage(item)
+  if (toOrder > 0) return 1
+  if (unallocated > 0) return 2
+  return 3
+}
+
 function neededRateCurrencies(project: ProjectDetail): string[] {
   const to = (project.currency ?? '').trim().toUpperCase()
   if (!to) return []
@@ -1713,7 +1723,14 @@ export default function ProjectDetailPage() {
               )}
             </Stack>
             <Stack spacing={1.25}>
-              {project.items.map((item) => {
+              {(canManageProject && project.status !== 'Completed'
+                ? [...project.items].sort(
+                    (a, b) =>
+                      materialAttentionRank(a, project.status) -
+                      materialAttentionRank(b, project.status),
+                  )
+                : project.items
+              ).map((item) => {
                 if (!canManageProject) {
                   return (
                     <Box
