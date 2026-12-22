@@ -5,7 +5,6 @@ import {
   Dialog,
   DialogActions,
   DialogContent,
-  DialogTitle,
   IconButton,
   InputAdornment,
   Stack,
@@ -14,6 +13,7 @@ import {
 import VisibilityIcon from '@mui/icons-material/Visibility'
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff'
 import { authApi } from '../api'
+import AppDialogTitle from './AppDialogTitle'
 
 type Props = {
   open: boolean
@@ -64,7 +64,9 @@ export default function ChangePasswordDialog({ open, onClose }: Props) {
   return (
     <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm">
       <form onSubmit={submit}>
-        <DialogTitle>Зміна пароля</DialogTitle>
+        <AppDialogTitle onClose={handleClose} closeDisabled={saving}>
+          Зміна пароля
+        </AppDialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             {error && <Alert severity="error">{error}</Alert>}

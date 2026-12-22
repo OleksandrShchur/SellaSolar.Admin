@@ -13,7 +13,6 @@ import {
   Dialog,
   DialogActions,
   DialogContent,
-  DialogTitle,
   FormControl,
   IconButton,
   InputAdornment,
@@ -46,6 +45,7 @@ import {
   statusLabel,
 } from '../utils/labels'
 import AddFab from '../components/AddFab'
+import AppDialogTitle from '../components/AppDialogTitle'
 import { surfaceSx, panelPad, nestedCardPad, dataGridSx } from '../components/DetailPanel'
 import { CardListSkeleton } from '../components/PageSkeletons'
 import RowActionsMenu, { type RowActionItem } from '../components/RowActionsMenu'
@@ -712,7 +712,7 @@ export default function WarehousePage() {
       )}
 
       <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Нова позиція складу</DialogTitle>
+        <AppDialogTitle onClose={() => setOpen(false)}>Нова позиція складу</AppDialogTitle>
         <DialogContent>
           <Stack spacing={2} mt={1}>
             <TextField
@@ -856,7 +856,14 @@ export default function WarehousePage() {
         fullWidth
         maxWidth="xs"
       >
-        <DialogTitle>{inventoryLabels.addToCatalog}</DialogTitle>
+        <AppDialogTitle
+          onClose={() => {
+            if (promotingId == null) setPromoteRequest(null)
+          }}
+          closeDisabled={promotingId != null}
+        >
+          {inventoryLabels.addToCatalog}
+        </AppDialogTitle>
         <DialogContent>
           <Stack spacing={2} mt={1}>
             {promoteRequest && (

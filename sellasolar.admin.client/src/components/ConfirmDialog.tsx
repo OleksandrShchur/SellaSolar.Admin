@@ -4,9 +4,9 @@ import {
   Dialog,
   DialogActions,
   DialogContent,
-  DialogTitle,
   Typography,
 } from '@mui/material'
+import AppDialogTitle from './AppDialogTitle'
 
 type ConfirmColor = 'error' | 'warning' | 'primary'
 
@@ -44,7 +44,9 @@ export default function ConfirmDialog({
       fullWidth
       maxWidth="xs"
     >
-      <DialogTitle>{title}</DialogTitle>
+      <AppDialogTitle onClose={onCancel} closeDisabled={confirming}>
+        {title}
+      </AppDialogTitle>
       {message != null && message !== '' && (
         <DialogContent>
           {typeof message === 'string' ? (

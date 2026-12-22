@@ -12,7 +12,6 @@ import {
   Dialog,
   DialogActions,
   DialogContent,
-  DialogTitle,
   FormControl,
   IconButton,
   InputAdornment,
@@ -41,6 +40,7 @@ import {
   hasInvalidNumericChars,
   phoneInputHelperText,
 } from '../utils/labels'
+import AppDialogTitle from '../components/AppDialogTitle'
 import { ProjectStatusChip } from '../components/StatusChips'
 import AddFab from '../components/AddFab'
 import CustomDataEditor, {
@@ -430,7 +430,14 @@ export default function ProjectsPage() {
         fullWidth
         maxWidth="sm"
       >
-        <DialogTitle>Новий проект</DialogTitle>
+        <AppDialogTitle
+          onClose={() => {
+            setOpen(false)
+            setCustomDataErrors(false)
+          }}
+        >
+          Новий проект
+        </AppDialogTitle>
         <DialogContent>
           <Stack spacing={2} mt={1}>
             <TextField
