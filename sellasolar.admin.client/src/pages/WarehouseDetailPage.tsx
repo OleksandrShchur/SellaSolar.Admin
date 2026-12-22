@@ -45,7 +45,10 @@ import {
   renderInventoryCurrencySelectValue,
 } from '../utils/labels'
 import AppDialogTitle from '../components/AppDialogTitle'
-import SerialTrackingFields, { resizeSerials } from '../components/SerialTrackingFields'
+import SerialTrackingFields, {
+  MAX_TRACKED_QUANTITY_PER_ADD,
+  resizeSerials,
+} from '../components/SerialTrackingFields'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { DetailField, DetailFieldGrid, DetailPanel, nestedCardPad } from '../components/DetailPanel'
 import { DetailPageSkeleton } from '../components/PageSkeletons'
@@ -218,6 +221,10 @@ export default function WarehouseDetailPage() {
       setError('Кількість повинна бути більшою за нуль')
       return
     }
+    if ((item.trackSerialNumber || item.hasManufacturerWarranty) && quantity > MAX_TRACKED_QUANTITY_PER_ADD) {
+      setError(inventoryLabels.trackedQuantityLimitExceeded)
+      return
+    }
     if (!Number.isFinite(unitCost) || unitCost < 0) {
       setError('Вкажіть коректну закупівельну ціну')
       return
@@ -319,6 +326,11 @@ export default function WarehouseDetailPage() {
   }
 
   const lotView = lotViewId == null ? null : (item.lots.find((lot) => lot.lotId === lotViewId) ?? null)
+  const receiveQty = Number(receiveForm.quantity)
+  const receiveTrackedLimitExceeded =
+    (item.trackSerialNumber || item.hasManufacturerWarranty) &&
+    Number.isFinite(receiveQty) &&
+    receiveQty > MAX_TRACKED_QUANTITY_PER_ADD
 
   const headerMenuItems: RowActionItem[] = [
     {
@@ -568,9 +580,28 @@ export default function WarehouseDetailPage() {
         </Stack>
       </DetailPanel>
 
-      <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="sm">
-        <AppDialogTitle onClose={() => setOpen(false)}>Редагувати позицію</AppDialogTitle>
-        <DialogContent>
+      <Dialog
+        open={open}
+        onClose={() => !saving && setOpen(false)}
+        fullWidth
+        fullScreen={phoneDialog}
+        maxWidth="sm"
+        slotProps={{
+          paper: {
+            sx: phoneDialog
+              ? { display: 'flex', flexDirection: 'column', height: '100%' }
+              : undefined,
+          },
+        }}
+      >
+        <AppDialogTitle
+          onClose={() => setOpen(false)}
+          closeDisabled={saving}
+          sx={phoneDialog ? { flexShrink: 0 } : undefined}
+        >
+          Редагувати позицію
+        </AppDialogTitle>
+        <DialogContent sx={phoneDialog ? { flex: 1, minHeight: 0, overflow: 'auto' } : undefined}>
           <Stack spacing={2} mt={1}>
             <TextField
               label="Назва"
@@ -599,37 +630,43 @@ export default function WarehouseDetailPage() {
               value={form.unit}
               onChange={(e) => setForm({ ...form, unit: e.target.value })}
             />
-            <FormControl fullWidth required>
-              <InputLabel id="warehouse-edit-currency-label">{inventoryLabels.currency}</InputLabel>
-              <Select
-                labelId="warehouse-edit-currency-label"
-                label={inventoryLabels.currency}
-                value={form.currency}
-                displayEmpty
-                renderValue={renderInventoryCurrencySelectValue}
-                onChange={(e) =>
-                  setForm({ ...form, currency: e.target.value as '' | InventoryCurrency })
-                }
-              >
-                {INVENTORY_CURRENCIES.map((c) => (
-                  <MenuItem key={c.code} value={c.code}>
-                    {c.label}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
+            <Stack
+              direction={{ xs: 'column', sm: 'row' }}
+              spacing={2}
+              alignItems={{ sm: 'flex-start' }}
+            >
+              <FormControl fullWidth required>
+                <InputLabel id="warehouse-edit-currency-label">{inventoryLabels.currency}</InputLabel>
+                <Select
+                  labelId="warehouse-edit-currency-label"
+                  label={inventoryLabels.currency}
+                  value={form.currency}
+                  displayEmpty
+                  renderValue={renderInventoryCurrencySelectValue}
+                  onChange={(e) =>
+                    setForm({ ...form, currency: e.target.value as '' | InventoryCurrency })
+                  }
+                >
+                  {INVENTORY_CURRENCIES.map((c) => (
+                    <MenuItem key={c.code} value={c.code}>
+                      {c.label}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+              <TextField
+                label="Поріг низького запасу"
+                type="number"
+                fullWidth
+                value={form.lowStockThreshold}
+                onChange={(e) => setForm({ ...form, lowStockThreshold: e.target.value })}
+              />
+            </Stack>
             <TextField
               label="Постачальник"
               fullWidth
               value={form.supplier}
               onChange={(e) => setForm({ ...form, supplier: e.target.value })}
-            />
-            <TextField
-              label="Поріг низького запасу"
-              type="number"
-              fullWidth
-              value={form.lowStockThreshold}
-              onChange={(e) => setForm({ ...form, lowStockThreshold: e.target.value })}
             />
             <TextField
               label="Примітки"
@@ -655,7 +692,7 @@ export default function WarehouseDetailPage() {
             />
           </Stack>
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={phoneDialog ? { flexShrink: 0 } : undefined}>
           <Button variant="text" onClick={() => setOpen(false)} disabled={saving}>
             Скасувати
           </Button>
@@ -712,7 +749,20 @@ export default function WarehouseDetailPage() {
                     : [],
                 })
               }}
-              inputProps={{ min: 0.01, step: 'any' }}
+              inputProps={{
+                min: 0.01,
+                max:
+                  item.trackSerialNumber || item.hasManufacturerWarranty
+                    ? MAX_TRACKED_QUANTITY_PER_ADD
+                    : undefined,
+                step: 'any',
+              }}
+              error={receiveTrackedLimitExceeded}
+              helperText={
+                receiveTrackedLimitExceeded
+                  ? inventoryLabels.trackedQuantityLimitExceeded
+                  : undefined
+              }
             />
             <TextField
               label={inventoryLabels.currency}
@@ -768,18 +818,24 @@ export default function WarehouseDetailPage() {
               onChange={(e) => setReceiveForm({ ...receiveForm, notes: e.target.value })}
             />
             {item.trackSerialNumber &&
-              receiveForm.serialNumbers.map((value, index) => (
-                <TextField
-                  key={index}
-                  label={`${inventoryLabels.serialNumber} ${index + 1}`}
-                  fullWidth
-                  value={value}
-                  onChange={(e) => {
-                    const serialNumbers = [...receiveForm.serialNumbers]
-                    serialNumbers[index] = e.target.value
-                    setReceiveForm({ ...receiveForm, serialNumbers })
-                  }}
-                />
+              (receiveTrackedLimitExceeded ? (
+                <Typography variant="body2" color="error">
+                  {inventoryLabels.trackedQuantityLimitExceeded}
+                </Typography>
+              ) : (
+                receiveForm.serialNumbers.map((value, index) => (
+                  <TextField
+                    key={index}
+                    label={`${inventoryLabels.serialNumber} ${index + 1}`}
+                    fullWidth
+                    value={value}
+                    onChange={(e) => {
+                      const serialNumbers = [...receiveForm.serialNumbers]
+                      serialNumbers[index] = e.target.value
+                      setReceiveForm({ ...receiveForm, serialNumbers })
+                    }}
+                  />
+                ))
               ))}
           </Stack>
         </DialogContent>
@@ -794,6 +850,7 @@ export default function WarehouseDetailPage() {
             disabled={
               saving ||
               !receiveForm.quantity ||
+              receiveTrackedLimitExceeded ||
               receiveForm.unitCost === '' ||
               receiveForm.unitSellPrice === '' ||
               Number(receiveForm.unitSellPrice) < Number(receiveForm.unitCost)

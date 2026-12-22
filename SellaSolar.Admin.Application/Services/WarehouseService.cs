@@ -208,6 +208,10 @@ public class WarehouseService
             throw new ValidationException("Кількість на складі не може бути від’ємною.");
         if (request.TrackSerialNumber)
             WarehouseSerialService.RequireWholeQuantity(request.QuantityInStock, "Кількість на складі");
+        WarehouseSerialService.ValidateTrackedQuantityLimit(
+            request.TrackSerialNumber,
+            request.HasManufacturerWarranty,
+            request.QuantityInStock);
         if (request.Price is < 0)
             throw new ValidationException("Закупівельна ціна не може бути від’ємною.");
         if (request.UnitSellPrice is < 0)
@@ -331,6 +335,10 @@ public class WarehouseService
             throw new ValidationException("Спочатку вкажіть валюту позиції складу.");
         if (entity.TrackSerialNumber)
             WarehouseSerialService.RequireWholeQuantity(request.Quantity, "Кількість");
+        WarehouseSerialService.ValidateTrackedQuantityLimit(
+            entity.TrackSerialNumber,
+            entity.HasManufacturerWarranty,
+            request.Quantity);
 
         var supplier = string.IsNullOrWhiteSpace(request.Supplier) ? null : request.Supplier.Trim();
         var receivedAt = request.ReceivedAt?.ToUniversalTime() ?? DateTime.UtcNow;

@@ -14,8 +14,11 @@ type SerialTrackingFieldsProps = {
   showSerialInputs?: boolean
 }
 
+export const MAX_TRACKED_QUANTITY_PER_ADD = 10
+
 export function resizeSerials(current: string[], quantity: number): string[] {
-  const count = Number.isFinite(quantity) && quantity > 0 && Number.isInteger(quantity) ? quantity : 0
+  const rawCount = Number.isFinite(quantity) && quantity > 0 && Number.isInteger(quantity) ? quantity : 0
+  const count = Math.min(rawCount, MAX_TRACKED_QUANTITY_PER_ADD)
   if (count === current.length) return current
   if (count < current.length) return current.slice(0, count)
   return [...current, ...Array.from({ length: count - current.length }, () => '')]
@@ -34,6 +37,7 @@ export default function SerialTrackingFields({
   showSerialInputs = true,
 }: SerialTrackingFieldsProps) {
   const wholeQty = Number.isInteger(quantity) && quantity > 0
+  const exceedsMaxQty = Number.isFinite(quantity) && quantity > MAX_TRACKED_QUANTITY_PER_ADD
 
   return (
     <Stack spacing={1.25}>
@@ -51,7 +55,11 @@ export default function SerialTrackingFields({
           <Typography variant="body2" color="text.secondary">
             Серійні номери можна вказати зараз або пізніше на картці складу чи проекту.
           </Typography>
-          {!wholeQty && quantity > 0 ? (
+          {exceedsMaxQty ? (
+            <Typography variant="body2" color="error">
+              {inventoryLabels.trackedQuantityLimitExceeded}
+            </Typography>
+          ) : !wholeQty && quantity > 0 ? (
             <Typography variant="body2" color="error">
               Для серійних позицій кількість має бути цілим числом.
             </Typography>

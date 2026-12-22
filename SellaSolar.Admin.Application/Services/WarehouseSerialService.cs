@@ -12,6 +12,7 @@ public class WarehouseSerialService
     public const int MaxSerialLength = 100;
     public const int MinWarrantyYears = 1;
     public const int MaxWarrantyYears = 50;
+    public const int MaxTrackedQuantityPerAdd = 10;
 
     private readonly SellaSolarAdminContext _db;
 
@@ -47,6 +48,16 @@ public class WarehouseSerialService
     {
         if (quantity != decimal.Truncate(quantity))
             throw new ValidationException($"{fieldLabel} для позиції з серійним номером має бути цілим числом.");
+    }
+
+    public static void ValidateTrackedQuantityLimit(
+        bool trackSerialNumber,
+        bool hasManufacturerWarranty,
+        decimal quantity)
+    {
+        if ((trackSerialNumber || hasManufacturerWarranty) && quantity > MaxTrackedQuantityPerAdd)
+            throw new ValidationException(
+                $"Для позицій із серійним номером або гарантією виробника можна додати не більше {MaxTrackedQuantityPerAdd} одиниць за раз.");
     }
 
     public static string? NormalizeSerial(string? serial)

@@ -45,7 +45,10 @@ import {
   statusLabel,
 } from '../utils/labels'
 import AddFab from '../components/AddFab'
-import SerialTrackingFields, { resizeSerials } from '../components/SerialTrackingFields'
+import SerialTrackingFields, {
+  MAX_TRACKED_QUANTITY_PER_ADD,
+  resizeSerials,
+} from '../components/SerialTrackingFields'
 import AppDialogTitle from '../components/AppDialogTitle'
 import { surfaceSx, panelPad, nestedCardPad, dataGridSx } from '../components/DetailPanel'
 import { CardListSkeleton } from '../components/PageSkeletons'
@@ -232,6 +235,12 @@ export default function WarehousePage() {
     setOpen(true)
   }
 
+  const createQty = Number(form.quantityInStock)
+  const createTrackedLimitExceeded =
+    (form.trackSerialNumber || form.hasManufacturerWarranty) &&
+    Number.isFinite(createQty) &&
+    createQty > MAX_TRACKED_QUANTITY_PER_ADD
+
   const save = async () => {
     setSaving(true)
     setError(null)
@@ -259,6 +268,11 @@ export default function WarehousePage() {
     }
     if (form.trackSerialNumber && qty > 0 && !Number.isInteger(qty)) {
       setError('Для серійних позицій кількість має бути цілим числом')
+      setSaving(false)
+      return
+    }
+    if ((form.trackSerialNumber || form.hasManufacturerWarranty) && qty > MAX_TRACKED_QUANTITY_PER_ADD) {
+      setError(inventoryLabels.trackedQuantityLimitExceeded)
       setSaving(false)
       return
     }
@@ -824,7 +838,20 @@ export default function WarehousePage() {
                     serialNumbers: resizeSerials(form.serialNumbers, Number(quantityInStock)),
                   })
                 }}
-                helperText="Якщо > 0 — створюється початкова партія"
+                inputProps={{
+                  min: 0,
+                  max:
+                    form.trackSerialNumber || form.hasManufacturerWarranty
+                      ? MAX_TRACKED_QUANTITY_PER_ADD
+                      : undefined,
+                  step: 'any',
+                }}
+                error={createTrackedLimitExceeded}
+                helperText={
+                  createTrackedLimitExceeded
+                    ? inventoryLabels.trackedQuantityLimitExceeded
+                    : 'Якщо > 0 — створюється початкова партія'
+                }
               />
               <TextField
                 label="Поріг низького запасу"
@@ -920,6 +947,7 @@ export default function WarehousePage() {
             disabled={
               saving ||
               !form.currency ||
+              createTrackedLimitExceeded ||
               (form.unitSellPrice !== '' &&
                 form.unitCost !== '' &&
                 Number(form.unitSellPrice) < Number(form.unitCost))
