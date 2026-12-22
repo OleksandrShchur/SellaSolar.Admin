@@ -1527,7 +1527,7 @@ export default function ProjectDetailPage() {
         </Box>
         <Box sx={{ borderBottom: '1px solid', borderColor: 'divider' }} />
 
-        <Box sx={{ p: panelPad }}>
+        <Box sx={{ p: tab === 2 ? { xs: 0.75, sm: 1.25 } : panelPad }}>
           <TabPanel value={tab} index={0} direction={tabDirection}>
             <Stack spacing={3}>
               <DetailSection divided={false}>
