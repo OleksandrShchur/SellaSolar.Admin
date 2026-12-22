@@ -81,7 +81,7 @@ import CustomDataEditor, {
   normalizeCustomData,
   type CustomDataRow,
 } from '../components/CustomDataEditor'
-import { DetailField, DetailFieldGrid, DetailPanel, DetailSection, nestedCardPad, panelPad } from '../components/DetailPanel'
+import { DetailField, DetailFieldGrid, DetailPanel, DetailSection, nestedCardPad, nestedPanelPad, panelPad } from '../components/DetailPanel'
 import { brandColors } from '../theme'
 import { DetailPageSkeleton } from '../components/PageSkeletons'
 import PhotoLightbox from '../components/PhotoLightbox'
@@ -1518,7 +1518,7 @@ export default function ProjectDetailPage() {
       )}
 
       <DetailPanel sx={{ p: 0, overflow: 'hidden' }}>
-        <Box sx={{ px: panelPad, pt: panelPad }}>
+        <Box sx={{ px: panelPad, pt: 0 }}>
           <ScrollableTabs
             value={tab}
             onChange={(_, v) => setTab(v)}
@@ -1527,7 +1527,7 @@ export default function ProjectDetailPage() {
         </Box>
         <Box sx={{ borderBottom: '1px solid', borderColor: 'divider' }} />
 
-        <Box sx={{ p: tab === 2 ? { xs: 0.75, sm: 1.25 } : panelPad }}>
+        <Box sx={{ px: nestedPanelPad, pb: nestedPanelPad, pt: { xs: 1.5, sm: 2 } }}>
           <TabPanel value={tab} index={0} direction={tabDirection}>
             <Stack spacing={3}>
               <DetailSection divided={false}>

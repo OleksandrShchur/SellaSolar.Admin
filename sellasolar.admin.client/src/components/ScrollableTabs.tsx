@@ -82,7 +82,7 @@ export default function ScrollableTabs({ value, onChange, labels, sx }: Props) {
         allowScrollButtonsMobile
         textColor="inherit"
         sx={{
-          minHeight: { xs: 36, sm: 40 },
+          minHeight: { xs: 32, sm: 36 },
           bgcolor: 'transparent',
           '& .MuiTabs-flexContainer': {
             gap: { xs: 2, sm: 2.5 },
@@ -92,10 +92,11 @@ export default function ScrollableTabs({ value, onChange, labels, sx }: Props) {
             fontWeight: 600,
             fontSize: { xs: '0.875rem', sm: '0.9375rem' },
             color: 'text.secondary',
-            minHeight: { xs: 36, sm: 40 },
+            minHeight: { xs: 32, sm: 36 },
             minWidth: 0,
             px: 0,
-            py: 1,
+            pt: 0.5,
+            pb: 0.75,
             '&.Mui-selected': {
               color: 'text.primary',
               fontWeight: 700,

@@ -29,6 +29,9 @@ export const brandColors = {
 /** Equal inset on every side of outer cream panels, filters, and tabbed sections. */
 export const panelPad = { xs: 1.5, sm: 2.5 } as const
 
+/** Gap between an outer panel and the inner cards it contains. Half of panelPad. */
+export const nestedPanelPad = { xs: 0.75, sm: 1.25 } as const
+
 /** Equal inset on every side of nested cards and mobile list cards. */
 export const nestedCardPad = { xs: 1.5, sm: 2 } as const
 

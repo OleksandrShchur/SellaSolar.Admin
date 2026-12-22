@@ -1,5 +1,5 @@
 import { Box, Card, CardContent, Skeleton, Stack } from '@mui/material'
-import { DetailPanel, panelPad, surfaceSx } from './DetailPanel'
+import { DetailPanel, nestedPanelPad, panelPad, surfaceSx } from './DetailPanel'
 
 type CardListSkeletonProps = {
   count?: number
@@ -125,7 +125,7 @@ export function DetailPageSkeleton({
 
       {variant === 'tabbed' ? (
         <DetailPanel sx={{ p: 0, overflow: 'hidden' }}>
-          <Box sx={{ px: panelPad, pt: panelPad }}>
+          <Box sx={{ px: panelPad, pt: 0 }}>
             <Stack direction="row" spacing={2.5} sx={{ overflow: 'hidden', pb: 1 }}>
               {[96, 88, 72, 100, 64].map((w, i) => (
                 <Skeleton key={i} variant="text" width={w} height={36} sx={{ flexShrink: 0 }} />
@@ -133,7 +133,7 @@ export function DetailPageSkeleton({
             </Stack>
           </Box>
           <Box sx={{ borderBottom: '1px solid', borderColor: 'divider' }} />
-          <Box sx={{ p: panelPad }}>
+          <Box sx={{ px: nestedPanelPad, pb: nestedPanelPad, pt: { xs: 1.5, sm: 2 } }}>
             <Box sx={fieldGridSx}>
               <FieldSkeleton fullWidth />
               {Array.from({ length: 5 }, (_, i) => (
