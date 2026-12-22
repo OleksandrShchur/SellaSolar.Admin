@@ -7,7 +7,6 @@ import {
   Card,
   CardActionArea,
   CardContent,
-  Chip,
   Collapse,
   Dialog,
   DialogActions,
@@ -34,7 +33,6 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import SearchIcon from '@mui/icons-material/Search'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import LockResetOutlinedIcon from '@mui/icons-material/LockResetOutlined'
-import LockOpenOutlinedIcon from '@mui/icons-material/LockOpenOutlined'
 import PersonOffOutlinedIcon from '@mui/icons-material/PersonOffOutlined'
 import PersonOutlineOutlinedIcon from '@mui/icons-material/PersonOutlineOutlined'
 import { usersApi } from '../api'
@@ -58,16 +56,14 @@ import AddFab from '../components/AddFab'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { CardListSkeleton } from '../components/PageSkeletons'
 import RowActionsMenu, { type RowActionItem } from '../components/RowActionsMenu'
-import { RoleChip, UserStatusChip, workerTypeDisplay } from '../components/StatusChips'
-import { surfaceSx, panelPad, nestedCardPad, dataGridSx } from '../components/DetailPanel'
+import { RoleChip, UserStatusChip } from '../components/StatusChips'
+import { surfaceSx, panelPad, dataGridSx } from '../components/DetailPanel'
 import { AnimatePresence, AnimatedList, AnimatedListItem } from '../motion/AnimatedList'
 import SpotlightSurface from '../motion/SpotlightSurface'
 
 type RoleFilter = '' | 'Admin' | 'Worker'
-type StatusFilter = 'active' | 'blocked' | 'inactive'
-type PendingUserAction =
-  | { kind: 'deactivate'; user: UserListItem }
-  | { kind: 'unblock'; user: UserListItem }
+type StatusFilter = 'active' | 'inactive'
+type PendingUserAction = { kind: 'deactivate'; user: UserListItem }
 
 const roles: AppRole[] = ['Admin', 'Worker']
 
@@ -128,8 +124,7 @@ export default function UsersPage() {
       setRows(
         await usersApi.list({
           role: roleFilter || undefined,
-          isBlocked: statusFilter === 'blocked' ? true : statusFilter === 'active' ? false : undefined,
-          isActive: statusFilter === 'active' ? true : statusFilter === 'inactive' ? false : undefined,
+          isActive: statusFilter === 'active',
           search: search || undefined,
         }),
       )
@@ -164,8 +159,7 @@ export default function UsersPage() {
     setEditOpen(true)
   }
 
-  const cardNumberForApi = (role: AppRole, cardNumber: string) => {
-    if (role !== 'Worker') return null
+  const cardNumberForApi = (cardNumber: string) => {
     const digits = normalizeCardDigits(cardNumber)
     return digits.length > 0 ? digits : null
   }
@@ -190,11 +184,7 @@ export default function UsersPage() {
     setConfirmingAction(true)
     setError(null)
     try {
-      if (pendingAction.kind === 'deactivate') {
-        await usersApi.deactivate(pendingAction.user.id)
-      } else {
-        await usersApi.unblock(pendingAction.user.id)
-      }
+      await usersApi.deactivate(pendingAction.user.id)
       setPendingAction(null)
       await load()
     } catch (err) {
@@ -212,25 +202,18 @@ export default function UsersPage() {
         icon: <EditOutlinedIcon fontSize="small" />,
         onClick: () => openEdit(row),
       },
-      {
+    ]
+
+    if (row.role === 'Admin') {
+      actions.push({
         key: 'password',
         label: 'Скинути пароль',
         icon: <LockResetOutlinedIcon fontSize="small" />,
         onClick: () => openReset(row),
-      },
-    ]
-
-    const statusActions: RowActionItem[] = []
-
-    if (row.isBlocked) {
-      statusActions.push({
-        key: 'unblock',
-        label: 'Розблокувати',
-        icon: <LockOpenOutlinedIcon fontSize="small" />,
-        onClick: () => setPendingAction({ kind: 'unblock', user: row }),
-        tone: 'warning',
       })
     }
+
+    const statusActions: RowActionItem[] = []
 
     if (row.isActive) {
       if (row.role === 'Worker') {
@@ -283,12 +266,6 @@ export default function UsersPage() {
       ),
     },
     {
-      field: 'workerType',
-      headerName: 'Тип',
-      width: 130,
-      valueGetter: (_value, row) => workerTypeDisplay(row),
-    },
-    {
       field: 'phone',
       headerName: 'Телефон (логін)',
       width: 160,
@@ -326,12 +303,12 @@ export default function UsersPage() {
     setError(null)
     try {
       await usersApi.create({
-        password: createForm.password,
+        password: createForm.role === 'Admin' ? createForm.password : null,
         fullName: createForm.fullName,
         role: createForm.role,
         phone: digitsOnly(createForm.phone),
         workerType: createForm.role === 'Worker' ? createForm.workerType : null,
-        cardNumber: cardNumberForApi(createForm.role, createForm.cardNumber),
+        cardNumber: cardNumberForApi(createForm.cardNumber),
       })
       setCreateOpen(false)
       setCreateForm(emptyCreate)
@@ -353,7 +330,7 @@ export default function UsersPage() {
         role: editForm.role,
         phone: digitsOnly(editForm.phone),
         workerType: editForm.role === 'Worker' ? editForm.workerType : null,
-        cardNumber: cardNumberForApi(editForm.role, editForm.cardNumber),
+        cardNumber: cardNumberForApi(editForm.cardNumber),
       })
       setEditOpen(false)
       await load()
@@ -378,13 +355,10 @@ export default function UsersPage() {
     }
   }
 
-  const phoneAndWorkerFields = (
-    role: AppRole,
+  const phoneAndCardFields = (
     phone: string,
-    workerType: WorkerType,
     cardNumber: string,
     onPhone: (v: string) => void,
-    onType: (v: WorkerType) => void,
     onCardNumber: (v: string) => void,
   ) => (
     <>
@@ -402,41 +376,26 @@ export default function UsersPage() {
         fullWidth
         inputProps={{ pattern: '[0-9 ]*' }}
       />
-      {role === 'Worker' ? (
-        <>
-          <FormControl fullWidth>
-            <InputLabel>Тип працівника</InputLabel>
-            <Select
-              label="Тип працівника"
-              value={workerType}
-              onChange={(e) => onType(e.target.value as WorkerType)}
-            >
-              <MenuItem value="Assembler">Складальник</MenuItem>
-              <MenuItem value="Installer">Монтажник</MenuItem>
-            </Select>
-          </FormControl>
-          <TextField
-            label="Номер картки"
-            value={cardNumber}
-            onChange={(e) => onCardNumber(applyCardInputChange(e.target.value))}
-            type="tel"
-            inputMode="numeric"
-            autoComplete="cc-number"
-            placeholder="5375 4141 4141 4141"
-            helperText={cardInputHelperText(cardNumber)}
-            error={!isCardNumberValid(cardNumber)}
-            fullWidth
-            inputProps={{
-              pattern: '[0-9 ]*',
-              style: {
-                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-                letterSpacing: '0.1em',
-                fontWeight: 600,
-              },
-            }}
-          />
-        </>
-      ) : null}
+      <TextField
+        label="Номер картки"
+        value={cardNumber}
+        onChange={(e) => onCardNumber(applyCardInputChange(e.target.value))}
+        type="tel"
+        inputMode="numeric"
+        autoComplete="cc-number"
+        placeholder="5375 4141 4141 4141"
+        helperText={cardInputHelperText(cardNumber)}
+        error={!isCardNumberValid(cardNumber)}
+        fullWidth
+        inputProps={{
+          pattern: '[0-9 ]*',
+          style: {
+            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+            letterSpacing: '0.1em',
+            fontWeight: 600,
+          },
+        }}
+      />
     </>
   )
 
@@ -553,9 +512,6 @@ export default function UsersPage() {
                     <ToggleButton value="active" sx={{ flex: 1 }}>
                       Активні
                     </ToggleButton>
-                    <ToggleButton value="blocked" sx={{ flex: 1 }}>
-                      Заблоковані
-                    </ToggleButton>
                     <ToggleButton value="inactive" sx={{ flex: 1 }}>
                       Деактивовані
                     </ToggleButton>
@@ -591,7 +547,6 @@ export default function UsersPage() {
                 sx={toggleButtonSx}
               >
                 <ToggleButton value="active">Активні</ToggleButton>
-                <ToggleButton value="blocked">Заблоковані</ToggleButton>
                 <ToggleButton value="inactive">Деактивовані</ToggleButton>
               </ToggleButtonGroup>
             </>
@@ -628,22 +583,23 @@ export default function UsersPage() {
                     <SpotlightSurface radius={200} intensity={0.1} sx={{ borderRadius: 2 }}>
                       <Card
                         variant="outlined"
-                        sx={{ '&:hover': { boxShadow: 1 }, position: 'relative', bgcolor: 'transparent' }}
+                        sx={{ '&:hover': { boxShadow: 1 }, bgcolor: 'transparent' }}
                       >
-                        <Box sx={{ position: 'absolute', top: 8, right: 8, zIndex: 1 }}>
-                          <RowActionsMenu items={rowActions(row)} />
-                        </Box>
                         <CardActionArea onClick={() => navigate(`/users/${row.id}`)}>
-                          <CardContent sx={{ '&:last-child': { pb: nestedCardPad }, pr: 6 }}>
-                            <Typography fontWeight={700} noWrap>
-                              {row.fullName}
-                            </Typography>
-                            <Stack direction="row" spacing={1} mt={1.25} flexWrap="wrap" useFlexGap>
-                              <RoleChip role={row.role} />
-                              {workerTypeDisplay(row) !== '—' && row.role !== 'Admin' && (
-                                <Chip size="small" variant="outlined" label={workerTypeDisplay(row)} />
-                              )}
-                              <UserStatusChip user={row} />
+                          <CardContent>
+                            <Stack direction="row" spacing={1} alignItems="flex-start">
+                              <Box sx={{ minWidth: 0, flex: 1 }}>
+                                <Typography fontWeight={700} noWrap>
+                                  {row.fullName}
+                                </Typography>
+                                <Stack direction="row" spacing={1} mt={1.25} flexWrap="wrap" useFlexGap>
+                                  <RoleChip role={row.role} />
+                                  <UserStatusChip user={row} />
+                                </Stack>
+                              </Box>
+                              <Box sx={{ flexShrink: 0 }}>
+                                <RowActionsMenu items={rowActions(row)} />
+                              </Box>
                             </Stack>
                           </CardContent>
                         </CardActionArea>
@@ -703,15 +659,6 @@ export default function UsersPage() {
               required
               fullWidth
             />
-            <TextField
-              label="Пароль"
-              type="password"
-              value={createForm.password}
-              onChange={(e) => setCreateForm((f) => ({ ...f, password: e.target.value }))}
-              required
-              fullWidth
-              helperText="Мінімум 8 символів"
-            />
             <FormControl fullWidth>
               <InputLabel>Роль</InputLabel>
               <Select
@@ -726,13 +673,21 @@ export default function UsersPage() {
                 ))}
               </Select>
             </FormControl>
-            {phoneAndWorkerFields(
-              createForm.role,
+            {createForm.role === 'Admin' ? (
+              <TextField
+                label="Пароль"
+                type="password"
+                value={createForm.password}
+                onChange={(e) => setCreateForm((f) => ({ ...f, password: e.target.value }))}
+                required
+                fullWidth
+                helperText="Мінімум 8 символів"
+              />
+            ) : null}
+            {phoneAndCardFields(
               createForm.phone,
-              createForm.workerType,
               createForm.cardNumber,
               (phone) => setCreateForm((f) => ({ ...f, phone })),
-              (workerType) => setCreateForm((f) => ({ ...f, workerType })),
               (cardNumber) => setCreateForm((f) => ({ ...f, cardNumber })),
             )}
           </Stack>
@@ -748,7 +703,8 @@ export default function UsersPage() {
             disabled={
               saving ||
               !isPhoneInputValid(createForm.phone) ||
-              !isCardNumberValid(createForm.cardNumber)
+              !isCardNumberValid(createForm.cardNumber) ||
+              (createForm.role === 'Admin' && createForm.password.length < 8)
             }
           >
             Створити
@@ -780,13 +736,10 @@ export default function UsersPage() {
                 ))}
               </Select>
             </FormControl>
-            {phoneAndWorkerFields(
-              editForm.role,
+            {phoneAndCardFields(
               editForm.phone,
-              editForm.workerType,
               editForm.cardNumber,
               (phone) => setEditForm((f) => ({ ...f, phone })),
-              (workerType) => setEditForm((f) => ({ ...f, workerType })),
               (cardNumber) => setEditForm((f) => ({ ...f, cardNumber })),
             )}
           </Stack>
@@ -840,23 +793,13 @@ export default function UsersPage() {
 
       <ConfirmDialog
         open={Boolean(pendingAction)}
-        title={
-          pendingAction?.kind === 'deactivate'
-            ? 'Деактивувати співробітника?'
-            : 'Розблокувати співробітника?'
-        }
+        title="Деактивувати співробітника?"
         message={
-          pendingAction
-            ? pendingAction.kind === 'deactivate'
-              ? `Деактивувати «${pendingAction.user.fullName}»?`
-              : `Розблокувати «${pendingAction.user.fullName}»?`
-            : null
+          pendingAction ? `Деактивувати «${pendingAction.user.fullName}»?` : null
         }
-        confirmLabel={pendingAction?.kind === 'deactivate' ? 'Деактивувати' : 'Розблокувати'}
-        confirmingLabel={
-          pendingAction?.kind === 'deactivate' ? 'Деактивація…' : 'Розблокування…'
-        }
-        confirmColor={pendingAction?.kind === 'deactivate' ? 'error' : 'warning'}
+        confirmLabel="Деактивувати"
+        confirmingLabel="Деактивація…"
+        confirmColor="error"
         confirming={confirmingAction}
         onCancel={() => setPendingAction(null)}
         onConfirm={() => void confirmPendingAction()}

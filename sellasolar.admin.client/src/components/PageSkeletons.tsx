@@ -1,5 +1,5 @@
 import { Box, Card, CardContent, Skeleton, Stack } from '@mui/material'
-import { DetailPanel, nestedCardPad, panelPad, surfaceSx } from './DetailPanel'
+import { DetailPanel, panelPad, surfaceSx } from './DetailPanel'
 
 type CardListSkeletonProps = {
   count?: number
@@ -18,7 +18,7 @@ export function CardListSkeleton({
     <Stack spacing={1.5}>
       {Array.from({ length: count }, (_, i) => (
         <Card key={i} variant="outlined">
-          <CardContent sx={{ '&:last-child': { pb: nestedCardPad } }}>
+          <CardContent>
             <Skeleton variant="text" width="58%" height={24} />
             {lines >= 1 && <Skeleton variant="text" width="82%" sx={{ mt: 0.5 }} />}
             {lines >= 2 && <Skeleton variant="text" width="48%" />}
@@ -47,7 +47,7 @@ export function JobListSkeleton({ count = 5 }: { count?: number }) {
             alignItems: 'center',
             gap: 2,
             px: panelPad,
-            py: 1.75,
+            py: panelPad,
             borderBottom: i < count - 1 ? '1px solid' : 'none',
             borderColor: 'divider',
           }}

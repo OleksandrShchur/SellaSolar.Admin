@@ -48,7 +48,7 @@ import CustomDataEditor, {
   normalizeCustomData,
   type CustomDataRow,
 } from '../components/CustomDataEditor'
-import { surfaceSx, panelPad, nestedCardPad, dataGridSx } from '../components/DetailPanel'
+import { surfaceSx, panelPad, dataGridSx } from '../components/DetailPanel'
 import { CardListSkeleton } from '../components/PageSkeletons'
 import { AnimatePresence, AnimatedList, AnimatedListItem } from '../motion/AnimatedList'
 import AnimatedNumber from '../motion/AnimatedNumber'
@@ -362,7 +362,7 @@ export default function ProjectsPage() {
                     >
                       <Card variant="outlined" sx={{ '&:hover': { boxShadow: 1 }, bgcolor: 'transparent' }}>
                         <CardActionArea onClick={() => navigate(`/projects/${row.id}`)}>
-                          <CardContent sx={{ '&:last-child': { pb: nestedCardPad } }}>
+                          <CardContent>
                             <Typography fontWeight={700} noWrap>
                               {row.name}
                             </Typography>

@@ -30,7 +30,6 @@ import CheckOutlinedIcon from '@mui/icons-material/CheckOutlined'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import LockResetOutlinedIcon from '@mui/icons-material/LockResetOutlined'
 import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined'
-import LockOpenOutlinedIcon from '@mui/icons-material/LockOpenOutlined'
 import PersonOffOutlinedIcon from '@mui/icons-material/PersonOffOutlined'
 import PersonOutlineOutlinedIcon from '@mui/icons-material/PersonOutlineOutlined'
 import { projectsApi, usersApi } from '../api'
@@ -57,12 +56,12 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import { DetailField, DetailFieldGrid, DetailPanel, nestedCardPad } from '../components/DetailPanel'
 import { CardListSkeleton, DetailPageSkeleton } from '../components/PageSkeletons'
 import RowActionsMenu, { type RowActionItem } from '../components/RowActionsMenu'
-import { ProjectStatusChip, UserStatusChip, workerTypeDisplay } from '../components/StatusChips'
+import { ProjectStatusChip, UserStatusChip } from '../components/StatusChips'
 import { brandColors } from '../theme'
 
 const roles: AppRole[] = ['Admin', 'Worker']
 
-type PendingUserAction = 'deactivate' | 'unblock'
+type PendingUserAction = 'deactivate'
 type ProjectScope = 'active' | 'finished'
 type PendingUnassign = AssignedProjectListItem
 
@@ -265,10 +264,7 @@ export default function UserDetailPage() {
         role: editForm.role,
         phone: digitsOnly(editForm.phone),
         workerType: editForm.role === 'Worker' ? editForm.workerType : null,
-        cardNumber:
-          editForm.role === 'Worker'
-            ? normalizeCardDigits(editForm.cardNumber) || null
-            : null,
+        cardNumber: normalizeCardDigits(editForm.cardNumber) || null,
       })
       if (updated) setUser(updated)
       setEditOpen(false)
@@ -327,11 +323,7 @@ export default function UserDetailPage() {
     setConfirmingAction(true)
     setError(null)
     try {
-      if (pendingAction === 'deactivate') {
-        await usersApi.deactivate(user.id)
-      } else {
-        await usersApi.unblock(user.id)
-      }
+      await usersApi.deactivate(user.id)
       setPendingAction(null)
       await load()
     } catch (err) {
@@ -353,7 +345,10 @@ export default function UserDetailPage() {
       icon: <EditOutlinedIcon fontSize="small" />,
       onClick: openEdit,
     },
-    {
+  ]
+
+  if (user.role === 'Admin') {
+    headerMenuItems.push({
       key: 'password',
       label: 'Скинути пароль',
       icon: <LockResetOutlinedIcon fontSize="small" />,
@@ -361,19 +356,10 @@ export default function UserDetailPage() {
         setNewPassword('')
         setResetOpen(true)
       },
-    },
-  ]
-
-  const statusActions: RowActionItem[] = []
-  if (user.isBlocked) {
-    statusActions.push({
-      key: 'unblock',
-      label: 'Розблокувати',
-      icon: <LockOpenOutlinedIcon fontSize="small" />,
-      onClick: () => setPendingAction('unblock'),
-      tone: 'warning',
     })
   }
+
+  const statusActions: RowActionItem[] = []
   if (user.isActive && user.role === 'Worker') {
     statusActions.push({
       key: 'deactivate',
@@ -425,7 +411,7 @@ export default function UserDetailPage() {
               <UserStatusChip user={user} />
             </Stack>
             <Typography variant="body2" color="text.secondary" mt={0.5} fontWeight={600}>
-              {appRoleLabel(user.role)} · {workerTypeDisplay(user)}
+              {appRoleLabel(user.role)}
             </Typography>
           </Box>
           {isMobile && (
@@ -446,15 +432,12 @@ export default function UserDetailPage() {
       <DetailPanel>
         <DetailFieldGrid>
           <DetailField label="Роль" value={appRoleLabel(user.role)} />
-          <DetailField label="Тип" value={workerTypeDisplay(user)} />
           <DetailField label="Телефон (логін)">
             <PhoneLink phone={user.phone} />
           </DetailField>
-          {user.role === 'Worker' ? (
-            <DetailField label="Номер картки">
-              <CopyableCardNumber cardNumber={user.cardNumber} />
-            </DetailField>
-          ) : null}
+          <DetailField label="Номер картки">
+            <CopyableCardNumber cardNumber={user.cardNumber} />
+          </DetailField>
           <DetailField label="Статус">
             <Box sx={{ mt: 0.25 }}>
               <UserStatusChip user={user} />
@@ -622,49 +605,32 @@ export default function UserDetailPage() {
               fullWidth
               inputProps={{ pattern: '[0-9 ]*' }}
             />
-            {editForm.role === 'Worker' ? (
-              <>
-                <FormControl fullWidth>
-                  <InputLabel>Тип працівника</InputLabel>
-                  <Select
-                    label="Тип працівника"
-                    value={editForm.workerType}
-                    onChange={(e) =>
-                      setEditForm((f) => ({ ...f, workerType: e.target.value as WorkerType }))
-                    }
-                  >
-                    <MenuItem value="Assembler">Складальник</MenuItem>
-                    <MenuItem value="Installer">Монтажник</MenuItem>
-                  </Select>
-                </FormControl>
-                <TextField
-                  label="Номер картки"
-                  value={editForm.cardNumber}
-                  onChange={(e) =>
-                    setEditForm((f) => ({
-                      ...f,
-                      cardNumber: applyCardInputChange(e.target.value),
-                    }))
-                  }
-                  type="tel"
-                  inputMode="numeric"
-                  autoComplete="cc-number"
-                  placeholder="5375 4141 4141 4141"
-                  helperText={cardInputHelperText(editForm.cardNumber)}
-                  error={!isCardNumberValid(editForm.cardNumber)}
-                  fullWidth
-                  inputProps={{
-                    pattern: '[0-9 ]*',
-                    style: {
-                      fontFamily:
-                        'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-                      letterSpacing: '0.1em',
-                      fontWeight: 600,
-                    },
-                  }}
-                />
-              </>
-            ) : null}
+            <TextField
+              label="Номер картки"
+              value={editForm.cardNumber}
+              onChange={(e) =>
+                setEditForm((f) => ({
+                  ...f,
+                  cardNumber: applyCardInputChange(e.target.value),
+                }))
+              }
+              type="tel"
+              inputMode="numeric"
+              autoComplete="cc-number"
+              placeholder="5375 4141 4141 4141"
+              helperText={cardInputHelperText(editForm.cardNumber)}
+              error={!isCardNumberValid(editForm.cardNumber)}
+              fullWidth
+              inputProps={{
+                pattern: '[0-9 ]*',
+                style: {
+                  fontFamily:
+                    'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+                  letterSpacing: '0.1em',
+                  fontWeight: 600,
+                },
+              }}
+            />
           </Stack>
         </DialogContent>
         <DialogActions>
@@ -716,19 +682,11 @@ export default function UserDetailPage() {
 
       <ConfirmDialog
         open={Boolean(pendingAction)}
-        title={
-          pendingAction === 'deactivate'
-            ? 'Деактивувати співробітника?'
-            : 'Розблокувати співробітника?'
-        }
-        message={
-          pendingAction === 'deactivate'
-            ? `Деактивувати «${user.fullName}»?`
-            : `Розблокувати «${user.fullName}»?`
-        }
-        confirmLabel={pendingAction === 'deactivate' ? 'Деактивувати' : 'Розблокувати'}
-        confirmingLabel={pendingAction === 'deactivate' ? 'Деактивація…' : 'Розблокування…'}
-        confirmColor={pendingAction === 'deactivate' ? 'error' : 'warning'}
+        title="Деактивувати співробітника?"
+        message={`Деактивувати «${user.fullName}»?`}
+        confirmLabel="Деактивувати"
+        confirmingLabel="Деактивація…"
+        confirmColor="error"
         confirming={confirmingAction}
         onCancel={() => setPendingAction(null)}
         onConfirm={() => void confirmPendingAction()}

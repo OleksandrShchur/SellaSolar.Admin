@@ -6,7 +6,7 @@ import { DetailPanel } from '../components/DetailPanel'
 export default function NoAccessPage() {
   return (
     <Box sx={{ display: 'grid', placeItems: 'center', minHeight: '50vh', px: 2 }}>
-      <DetailPanel sx={{ maxWidth: 480, textAlign: 'center', p: 4 }}>
+      <DetailPanel sx={{ maxWidth: 480, textAlign: 'center' }}>
         <LockIcon color="warning" sx={{ fontSize: 48, mb: 2 }} />
         <Typography variant="h5" gutterBottom fontWeight={800}>
           Недостатньо прав

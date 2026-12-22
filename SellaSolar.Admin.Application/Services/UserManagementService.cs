@@ -107,11 +107,15 @@ public class UserManagementService
 
     public async Task<UserListItemDto> CreateAsync(CreateUserRequest request, CancellationToken ct)
     {
-        ValidatePassword(request.Password);
         ValidateRole(request.Role);
+        var passwordRequired = request.Role != AppRoles.Worker || !string.IsNullOrWhiteSpace(request.Password);
+        if (passwordRequired)
+        {
+            ValidatePassword(request.Password ?? string.Empty);
+        }
         ValidateWorkerType(request.Role, request.WorkerType);
         var phone = RequireCanonicalPhone(request.Phone);
-        var cardNumber = ResolveCardNumber(request.Role, request.CardNumber);
+        var cardNumber = ResolveCardNumber(request.CardNumber);
 
         var normalized = PhoneValidator.NormalizeForLookup(phone);
         if (await _userManager.Users.AnyAsync(u => u.NormalizedUserName == normalized, ct))
@@ -130,7 +134,9 @@ public class UserManagementService
             CreatedAt = DateTimeOffset.UtcNow,
         };
 
-        var createResult = await _userManager.CreateAsync(user, request.Password);
+        var createResult = passwordRequired
+            ? await _userManager.CreateAsync(user, request.Password!)
+            : await _userManager.CreateAsync(user);
         if (!createResult.Succeeded)
         {
             throw new ValidationException(string.Join(" ", createResult.Errors.Select(e => e.Description)));
@@ -145,7 +151,7 @@ public class UserManagementService
         ValidateRole(request.Role);
         ValidateWorkerType(request.Role, request.WorkerType);
         var phone = RequireCanonicalPhone(request.Phone);
-        var cardNumber = ResolveCardNumber(request.Role, request.CardNumber);
+        var cardNumber = ResolveCardNumber(request.CardNumber);
 
         var user = await _userManager.FindByIdAsync(id)
             ?? throw new NotFoundException("Користувача не знайдено.");
@@ -330,13 +336,8 @@ public class UserManagementService
         }
     }
 
-    private static string? ResolveCardNumber(string role, string? cardNumber)
+    private static string? ResolveCardNumber(string? cardNumber)
     {
-        if (role != AppRoles.Worker)
-        {
-            return null;
-        }
-
         var normalized = CardNumberValidator.NormalizeOptional(cardNumber);
         if (normalized is null)
         {

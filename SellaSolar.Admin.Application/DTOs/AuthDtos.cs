@@ -9,7 +9,7 @@ public record CurrentUserDto(string UserId, string Username, string FullName, IR
 public record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 
 public record CreateUserRequest(
-    string Password,
+    string? Password,
     string FullName,
     string Role,
     string Phone,

@@ -74,7 +74,6 @@ import {
   projectLabels,
   renderInventoryCurrencySelectValue,
   toTelHref,
-  workerTypeLabel,
 } from '../utils/labels'
 import { useAuth } from '../auth/AuthContext'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -2059,7 +2058,6 @@ export default function ProjectDetailPage() {
                       <Box flex={1} sx={{ minWidth: 0 }}>
                         <Typography fontWeight={700}>
                           {worker.fullName}
-                          {worker.workerType ? ` · ${workerTypeLabel(worker.workerType)}` : ''}
                         </Typography>
                         <Typography variant="body2">
                           {worker.phone && toTelHref(worker.phone) ? (
@@ -2532,7 +2530,7 @@ export default function ProjectDetailPage() {
                 <Box
                   key={lot.lotId}
                   sx={{
-                    p: 1.5,
+                    p: nestedCardPad,
                     borderRadius: 2,
                     border: '1px solid',
                     borderColor: 'divider',
@@ -2634,7 +2632,6 @@ export default function ProjectDetailPage() {
                 {availableWorkers.map((worker) => (
                   <MenuItem key={worker.id} value={worker.id}>
                     {worker.fullName}
-                    {worker.workerType ? ` · ${workerTypeLabel(worker.workerType)}` : ''}
                   </MenuItem>
                 ))}
               </Select>
