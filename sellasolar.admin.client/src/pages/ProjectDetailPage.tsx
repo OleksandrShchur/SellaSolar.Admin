@@ -81,7 +81,7 @@ import CustomDataEditor, {
   normalizeCustomData,
   type CustomDataRow,
 } from '../components/CustomDataEditor'
-import { DetailField, DetailFieldGrid, DetailPanel, DetailSection, nestedCardPad, panelPad } from '../components/DetailPanel'
+import { DetailField, DetailFieldGrid, DetailPanel, DetailSection, nestedCardPad, nestedPanelPad, panelPad } from '../components/DetailPanel'
 import { brandColors } from '../theme'
 import { DetailPageSkeleton } from '../components/PageSkeletons'
 import PhotoLightbox from '../components/PhotoLightbox'
@@ -485,6 +485,13 @@ export default function ProjectDetailPage() {
   const theme = useTheme()
   const isMobile = useMediaQuery(theme.breakpoints.down('md'))
   const isSmUp = useMediaQuery(theme.breakpoints.up('sm'))
+  const phoneDialog = !isSmUp
+  const phoneDialogPaperSx = phoneDialog
+    ? { display: 'flex', flexDirection: 'column' as const, height: '100%' }
+    : undefined
+  const phoneDialogContentSx = phoneDialog
+    ? { flex: 1, minHeight: 0, overflow: 'auto' }
+    : undefined
 
   const projectTabs = canManageProject ? ADMIN_PROJECT_TABS : WORKER_PROJECT_TABS
   const tabLabels = canManageProject
@@ -1260,7 +1267,7 @@ export default function ProjectDetailPage() {
     const category = expenseForm.category.trim()
     const amount = Number(expenseForm.amount.replace(',', '.'))
     if (!category) {
-      setError('Категорія обовʼязкова')
+      setError('Назва обовʼязкова')
       return
     }
     if (!Number.isFinite(amount) || amount <= 0) {
@@ -1511,7 +1518,7 @@ export default function ProjectDetailPage() {
       )}
 
       <DetailPanel sx={{ p: 0, overflow: 'hidden' }}>
-        <Box sx={{ px: panelPad, pt: panelPad }}>
+        <Box sx={{ px: panelPad, pt: 0 }}>
           <ScrollableTabs
             value={tab}
             onChange={(_, v) => setTab(v)}
@@ -1520,7 +1527,7 @@ export default function ProjectDetailPage() {
         </Box>
         <Box sx={{ borderBottom: '1px solid', borderColor: 'divider' }} />
 
-        <Box sx={{ p: panelPad }}>
+        <Box sx={{ px: nestedPanelPad, pb: nestedPanelPad, pt: { xs: 1.5, sm: 2 } }}>
           <TabPanel value={tab} index={0} direction={tabDirection}>
             <Stack spacing={3}>
               <DetailSection divided={false}>
@@ -2445,18 +2452,18 @@ export default function ProjectDetailPage() {
         open={itemOpen}
         onClose={closeAddItem}
         fullWidth
-        fullScreen={!isSmUp}
+        fullScreen={phoneDialog}
         maxWidth="md"
-        PaperProps={{
-          sx: !isSmUp
-            ? { display: 'flex', flexDirection: 'column', height: '100%' }
-            : undefined,
-        }}
+        PaperProps={{ sx: phoneDialogPaperSx }}
       >
-        <AppDialogTitle onClose={closeAddItem} closeDisabled={addItemSaving} sx={{ flexShrink: 0 }}>
+        <AppDialogTitle
+          onClose={closeAddItem}
+          closeDisabled={addItemSaving}
+          sx={{ flexShrink: 0 }}
+        >
           Додати матеріал
         </AppDialogTitle>
-        <DialogContent sx={!isSmUp ? { flex: 1, minHeight: 0, overflow: 'auto' } : undefined}>
+        <DialogContent sx={phoneDialogContentSx}>
           <Stack spacing={2} mt={1}>
             {addItemError && (
               <Alert severity="error" onClose={() => setAddItemError(null)}>
@@ -2615,19 +2622,19 @@ export default function ProjectDetailPage() {
         open={editItemOpen}
         onClose={closeEditItem}
         fullWidth
-        fullScreen={!isSmUp}
+        fullScreen={phoneDialog}
         maxWidth="md"
-        PaperProps={{
-          sx: !isSmUp
-            ? { display: 'flex', flexDirection: 'column', height: '100%' }
-            : undefined,
-        }}
+        PaperProps={{ sx: phoneDialogPaperSx }}
       >
-        <AppDialogTitle onClose={closeEditItem} closeDisabled={editItemSaving} sx={{ flexShrink: 0 }}>
+        <AppDialogTitle
+          onClose={closeEditItem}
+          closeDisabled={editItemSaving}
+          sx={{ flexShrink: 0 }}
+        >
           Редагувати
           {allocItem ? ` — ${allocItem.name}` : ''}
         </AppDialogTitle>
-        <DialogContent sx={!isSmUp ? { flex: 1, minHeight: 0, overflow: 'auto' } : undefined}>
+        <DialogContent sx={phoneDialogContentSx}>
           <Stack spacing={2} mt={1}>
             {allocError && (
               <Alert severity="error" onClose={() => setAllocError(null)}>
@@ -2739,20 +2746,23 @@ export default function ProjectDetailPage() {
           if (!expenseSaving) setExpenseOpen(false)
         }}
         fullWidth
+        fullScreen={phoneDialog}
         maxWidth="sm"
+        PaperProps={{ sx: phoneDialogPaperSx }}
       >
         <AppDialogTitle
           onClose={() => {
             if (!expenseSaving) setExpenseOpen(false)
           }}
           closeDisabled={expenseSaving}
+          sx={{ flexShrink: 0 }}
         >
           {editingExpense ? 'Редагувати витрату' : 'Додати витрату'}
         </AppDialogTitle>
-        <DialogContent>
+        <DialogContent sx={phoneDialogContentSx}>
           <Stack spacing={2} mt={1}>
             <TextField
-              label="Категорія"
+              label="Назва"
               placeholder="Роботи, непередбачені витрати…"
               fullWidth
               required
@@ -2808,7 +2818,7 @@ export default function ProjectDetailPage() {
             />
           </Stack>
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={{ flexShrink: 0 }}>
           <Button variant="text" disabled={expenseSaving} onClick={() => setExpenseOpen(false)}>
             Скасувати
           </Button>

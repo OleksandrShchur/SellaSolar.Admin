@@ -1,19 +1,23 @@
 import { useMemo } from 'react'
 import {
-  Box,
   Button,
-  Chip,
   Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
   Tooltip,
   Typography,
 } from '@mui/material'
-import { DataGrid, type GridColDef } from '@mui/x-data-grid'
 import AddIcon from '@mui/icons-material/Add'
 import DeleteIcon from '@mui/icons-material/Delete'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
-import type { ProjectDetail, ProjectExpense, ProjectItem, ProjectStatus } from '../api/types'
-import { DetailSection, dataGridSx, surfaceSx } from './DetailPanel'
+import type { ProjectDetail, ProjectExpense, ProjectItem } from '../api/types'
+import { DetailSection, panelPad, surfaceSx } from './DetailPanel'
 import RowActionsMenu from './RowActionsMenu'
+import { brandColors } from '../theme'
 import {
   formatDate,
   formatMoney,
@@ -31,8 +35,6 @@ type MaterialRow = {
   showTotalLabel: boolean
   name: string
   quantityLabel: string
-  status: string
-  statusTone: 'default' | 'warning' | 'info' | 'error'
   currency: string
   cost: number | null
   sell: number | null
@@ -50,30 +52,6 @@ type WorkRow = {
   currency: string
   amount: number | null
   expense: ProjectExpense | null
-}
-
-function materialCoverage(item: ProjectItem) {
-  const toOrder = Math.max(0, item.quantityNeeded - item.quantityAvailable)
-  const unallocated = Math.max(0, item.quantityToPurchase - toOrder)
-  return { toOrder, unallocated }
-}
-
-function materialStatus(item: ProjectItem, projectStatus: ProjectStatus): Pick<MaterialRow, 'status' | 'statusTone'> {
-  if (item.isNonCatalog) return { status: inventoryLabels.notInWarehouse, statusTone: 'error' }
-  const { toOrder, unallocated } = materialCoverage(item)
-  if (projectStatus !== 'Completed' && toOrder > 0) {
-    return { status: inventoryLabels.needsPurchase, statusTone: 'warning' }
-  }
-  if (projectStatus !== 'Completed' && unallocated > 0) {
-    return { status: inventoryLabels.needsAllocation, statusTone: 'info' }
-  }
-  if (item.quantityFromStock > 0) {
-    return {
-      status: projectStatus === 'Completed' ? inventoryLabels.used : inventoryLabels.allocated,
-      statusTone: 'default',
-    }
-  }
-  return { status: inventoryLabels.needsAllocation, statusTone: 'info' }
 }
 
 function costBreakdown(item: ProjectItem): string | null {
@@ -109,6 +87,72 @@ function addAmount(map: Record<string, number>, currency: string, amount: number
   map[currency] = (map[currency] ?? 0) + amount
 }
 
+const headerCellSx = {
+  fontWeight: 700,
+  fontSize: '0.8rem',
+  bgcolor: 'action.hover',
+  py: 1.25,
+  px: panelPad,
+  whiteSpace: 'nowrap' as const,
+  borderColor: 'divider',
+}
+
+const bodyCellSx = {
+  py: 0.75,
+  px: panelPad,
+  height: 52,
+  borderColor: 'divider',
+}
+
+const nowrapCellSx = {
+  ...bodyCellSx,
+  whiteSpace: 'nowrap' as const,
+}
+
+const nowrapHeaderSx = {
+  ...headerCellSx,
+  whiteSpace: 'nowrap' as const,
+}
+
+const frozenColumnSx = {
+  width: '40vw',
+  maxWidth: '40vw',
+  minWidth: 0,
+  whiteSpace: 'normal' as const,
+  overflowWrap: 'break-word' as const,
+  wordBreak: 'break-word' as const,
+}
+
+const frozenHeaderSx = {
+  ...headerCellSx,
+  ...frozenColumnSx,
+  position: 'sticky' as const,
+  left: 0,
+  zIndex: 3,
+  bgcolor: brandColors.cream,
+  backgroundImage: (theme: { palette: { action: { hover: string } } }) =>
+    `linear-gradient(${theme.palette.action.hover}, ${theme.palette.action.hover})`,
+  boxShadow: '6px 0 8px -6px rgba(21, 18, 14, 0.28)',
+}
+
+function frozenBodySx(isTotal: boolean) {
+  return {
+    ...bodyCellSx,
+    ...frozenColumnSx,
+    height: 'auto',
+    position: 'sticky' as const,
+    left: 0,
+    zIndex: 2,
+    bgcolor: isTotal ? brandColors.surface : brandColors.cream,
+    boxShadow: '6px 0 8px -6px rgba(21, 18, 14, 0.28)',
+    '.MuiTableRow-root:hover &': {
+      bgcolor: isTotal ? brandColors.surface : brandColors.cream,
+      backgroundImage: (theme: { palette: { action: { hover: string } } }) =>
+        `linear-gradient(${theme.palette.action.hover}, ${theme.palette.action.hover})`,
+    },
+  }
+}
+
 type Props = {
   project: ProjectDetail
   isSmUp: boolean
@@ -128,7 +172,6 @@ export default function ProjectExpensesTab({
 
   const materialItemRows = useMemo<MaterialRow[]>(() => {
     return project.items.map((item) => {
-      const { status, statusTone } = materialStatus(item, project.status)
       const cost = item.costFromStock ?? null
       const sell = item.sellFromStock ?? null
       const margin = cost != null && sell != null ? sell - cost : null
@@ -138,8 +181,6 @@ export default function ProjectExpensesTab({
         showTotalLabel: false,
         name: item.name,
         quantityLabel: `${formatNumber(item.quantityNeeded)} ${item.unit}`,
-        status,
-        statusTone,
         currency: normalizeCurrency(item.currency),
         cost,
         sell,
@@ -147,7 +188,7 @@ export default function ProjectExpensesTab({
         breakdown: costBreakdown(item),
       }
     })
-  }, [project.items, project.status])
+  }, [project.items])
 
   const materialTotalRows = useMemo<MaterialRow[]>(() => {
     const costByCurrency: Record<string, number> = {}
@@ -171,8 +212,6 @@ export default function ProjectExpensesTab({
       showTotalLabel: index === 0,
       name: 'Разом',
       quantityLabel: '',
-      status: '',
-      statusTone: 'default' as const,
       currency,
       cost: costByCurrency[currency] ?? null,
       sell: sellByCurrency[currency] ?? null,
@@ -218,182 +257,12 @@ export default function ProjectExpensesTab({
     }))
   }, [workItemRows])
 
-  const materialColumns = useMemo<GridColDef<MaterialRow>[]>(
-    () => [
-      {
-        field: 'name',
-        headerName: 'Позиція',
-        flex: 1.4,
-        minWidth: 180,
-        renderCell: (params) => {
-          if (params.row.kind === 'total') {
-            return (
-              <Typography variant="body2" fontWeight={800}>
-                {params.row.showTotalLabel ? 'Разом' : ''}
-              </Typography>
-            )
-          }
-          return (
-            <Tooltip title={params.row.breakdown ?? ''} disableHoverListener={!params.row.breakdown}>
-              <Typography variant="body2" fontWeight={700} noWrap>
-                {params.row.name}
-              </Typography>
-            </Tooltip>
-          )
-        },
-      },
-      { field: 'quantityLabel', headerName: 'К-сть', width: 100 },
-      {
-        field: 'status',
-        headerName: 'Стан',
-        width: 170,
-        renderCell: (params) =>
-          params.row.kind === 'total' || !params.row.status ? null : (
-            <Chip size="small" color={params.row.statusTone} variant="outlined" label={params.row.status} />
-          ),
-      },
-      {
-        field: 'cost',
-        headerName: inventoryLabels.cost,
-        width: 140,
-        align: 'right',
-        headerAlign: 'right',
-        renderCell: (params) => (
-          <Typography variant="body2" fontWeight={params.row.kind === 'total' ? 800 : 400}>
-            {moneyOrDash(params.row.cost, params.row.currency)}
-          </Typography>
-        ),
-      },
-      {
-        field: 'sell',
-        headerName: inventoryLabels.sell,
-        width: 140,
-        align: 'right',
-        headerAlign: 'right',
-        renderCell: (params) => (
-          <Typography variant="body2" fontWeight={params.row.kind === 'total' ? 800 : 400}>
-            {moneyOrDash(params.row.sell, params.row.currency)}
-          </Typography>
-        ),
-      },
-      {
-        field: 'margin',
-        headerName: inventoryLabels.margin,
-        width: 130,
-        align: 'right',
-        headerAlign: 'right',
-        renderCell: (params) => (
-          <Typography variant="body2" fontWeight={params.row.kind === 'total' ? 800 : 400}>
-            {moneyOrDash(params.row.margin, params.row.currency)}
-          </Typography>
-        ),
-      },
-    ],
-    [],
-  )
-
-  const workColumns = useMemo<GridColDef<WorkRow>[]>(() => {
-    const columns: GridColDef<WorkRow>[] = [
-      {
-        field: 'category',
-        headerName: 'Назва',
-        flex: 1.2,
-        minWidth: 160,
-        renderCell: (params) => (
-          <Typography variant="body2" fontWeight={params.row.kind === 'total' ? 800 : 700}>
-            {params.row.kind === 'total' ? (params.row.showTotalLabel ? 'Разом' : '') : params.row.category}
-          </Typography>
-        ),
-      },
-      { field: 'dateLabel', headerName: 'Дата', width: 140 },
-      { field: 'notes', headerName: 'Нотатки', flex: 1, minWidth: 140 },
-      {
-        field: 'currency',
-        headerName: inventoryLabels.currency,
-        width: 140,
-        valueGetter: (_value, row) => (row.currency ? getCurrencyLabel(row.currency) : '—'),
-      },
-      {
-        field: 'amount',
-        headerName: 'Сума',
-        width: 150,
-        align: 'right',
-        headerAlign: 'right',
-        renderCell: (params) => (
-          <Typography variant="body2" fontWeight={params.row.kind === 'total' ? 800 : 400}>
-            {moneyOrDash(params.row.amount, params.row.currency)}
-          </Typography>
-        ),
-      },
-    ]
-
-    if (canEdit) {
-      columns.push({
-        field: 'actions',
-        headerName: '',
-        width: 64,
-        sortable: false,
-        filterable: false,
-        disableColumnMenu: true,
-        renderCell: (params) =>
-          params.row.expense ? (
-            <RowActionsMenu
-              items={[
-                {
-                  key: 'edit',
-                  label: 'Редагувати',
-                  icon: <EditOutlinedIcon fontSize="small" />,
-                  onClick: () => onEditExpense(params.row.expense!),
-                },
-                { kind: 'divider', key: 'del-div' },
-                {
-                  key: 'delete',
-                  label: 'Видалити',
-                  icon: <DeleteIcon fontSize="small" />,
-                  onClick: () => onDeleteExpense(params.row.expense!),
-                  tone: 'danger',
-                },
-              ]}
-            />
-          ) : null,
-      })
-    }
-
-    return columns
-  }, [canEdit, onDeleteExpense, onEditExpense])
-
-  const gridSx = {
-    ...dataGridSx,
-    '& .expense-total-row': {
-      bgcolor: 'rgba(243, 235, 220, 0.7)',
-    },
-    '& .expense-total-row:hover': {
-      bgcolor: 'rgba(243, 235, 220, 0.7)',
-    },
-  }
+  const materialRows = [...materialItemRows, ...materialTotalRows]
+  const workRows = [...workItemRows, ...workTotalRows]
 
   return (
     <Stack spacing={2.5}>
-      <DetailSection title="Матеріали зі складу" divided={false}>
-        <Box sx={{ width: '100%', ...surfaceSx, overflow: 'hidden' }}>
-          <DataGrid
-            rows={[...materialItemRows, ...materialTotalRows]}
-            columns={materialColumns}
-            disableRowSelectionOnClick
-            disableColumnSelector
-            disableColumnMenu
-            disableColumnSorting
-            autoHeight
-            hideFooter
-            rowHeight={52}
-            getRowClassName={(params) => (params.row.kind === 'total' ? 'expense-total-row' : '')}
-            localeText={{ noRowsLabel: inventoryLabels.materialsEmpty }}
-            sx={gridSx}
-          />
-        </Box>
-      </DetailSection>
-
-      <DetailSection>
+      <DetailSection divided={false}>
         <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
           <Typography variant="subtitle1" fontWeight={800} sx={{ letterSpacing: '-0.01em' }}>
             Виконані роботи
@@ -411,22 +280,161 @@ export default function ProjectExpensesTab({
             </Button>
           )}
         </Stack>
-        <Box sx={{ width: '100%', ...surfaceSx, overflow: 'hidden' }}>
-          <DataGrid
-            rows={[...workItemRows, ...workTotalRows]}
-            columns={workColumns}
-            disableRowSelectionOnClick
-            disableColumnSelector
-            disableColumnMenu
-            disableColumnSorting
-            autoHeight
-            hideFooter
-            rowHeight={52}
-            getRowClassName={(params) => (params.row.kind === 'total' ? 'expense-total-row' : '')}
-            localeText={{ noRowsLabel: inventoryLabels.workEmpty }}
-            sx={gridSx}
-          />
-        </Box>
+        <TableContainer sx={{ width: '100%', ...surfaceSx, overflowX: 'auto' }}>
+          <Table size="small" sx={{ minWidth: canEdit ? 720 : 640 }}>
+            <TableHead>
+              <TableRow>
+                <TableCell sx={frozenHeaderSx}>Назва</TableCell>
+                <TableCell sx={headerCellSx}>Дата</TableCell>
+                <TableCell sx={headerCellSx}>Нотатки</TableCell>
+                <TableCell sx={headerCellSx}>{inventoryLabels.currency}</TableCell>
+                <TableCell sx={headerCellSx} align="right">
+                  Сума
+                </TableCell>
+                {canEdit ? <TableCell sx={{ ...headerCellSx, width: 64 }} /> : null}
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {workRows.length === 0 ? (
+                <TableRow>
+                  <TableCell
+                    colSpan={canEdit ? 6 : 5}
+                    sx={{ ...bodyCellSx, color: 'text.secondary' }}
+                  >
+                    {inventoryLabels.workEmpty}
+                  </TableCell>
+                </TableRow>
+              ) : (
+                workRows.map((row) => {
+                  const isTotal = row.kind === 'total'
+                  return (
+                    <TableRow
+                      key={row.id}
+                      hover
+                      sx={isTotal ? { bgcolor: 'rgba(243, 235, 220, 0.7)' } : undefined}
+                    >
+                      <TableCell sx={frozenBodySx(isTotal)}>
+                        <Typography variant="body2" fontWeight={isTotal ? 800 : 700}>
+                          {isTotal ? (row.showTotalLabel ? 'Разом' : '') : row.category}
+                        </Typography>
+                      </TableCell>
+                      <TableCell sx={bodyCellSx}>{row.dateLabel}</TableCell>
+                      <TableCell sx={{ ...bodyCellSx, maxWidth: 220 }}>
+                        <Typography variant="body2" noWrap>
+                          {row.notes}
+                        </Typography>
+                      </TableCell>
+                      <TableCell sx={bodyCellSx}>
+                        {row.currency ? getCurrencyLabel(row.currency) : '—'}
+                      </TableCell>
+                      <TableCell sx={bodyCellSx} align="right">
+                        <Typography variant="body2" fontWeight={isTotal ? 800 : 400}>
+                          {moneyOrDash(row.amount, row.currency)}
+                        </Typography>
+                      </TableCell>
+                      {canEdit ? (
+                        <TableCell sx={{ ...bodyCellSx, width: 64 }} align="right">
+                          {row.expense ? (
+                            <RowActionsMenu
+                              items={[
+                                {
+                                  key: 'edit',
+                                  label: 'Редагувати',
+                                  icon: <EditOutlinedIcon fontSize="small" />,
+                                  onClick: () => onEditExpense(row.expense!),
+                                },
+                                { kind: 'divider', key: 'del-div' },
+                                {
+                                  key: 'delete',
+                                  label: 'Видалити',
+                                  icon: <DeleteIcon fontSize="small" />,
+                                  onClick: () => onDeleteExpense(row.expense!),
+                                  tone: 'danger',
+                                },
+                              ]}
+                            />
+                          ) : null}
+                        </TableCell>
+                      ) : null}
+                    </TableRow>
+                  )
+                })
+              )}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      </DetailSection>
+
+      <DetailSection title="Матеріали зі складу">
+        <TableContainer sx={{ width: '100%', ...surfaceSx, overflowX: 'auto' }}>
+          <Table size="small" sx={{ width: '100%', minWidth: 640 }}>
+            <TableHead>
+              <TableRow>
+                <TableCell sx={frozenHeaderSx}>Позиція</TableCell>
+                <TableCell sx={nowrapHeaderSx}>К-сть</TableCell>
+                <TableCell sx={nowrapHeaderSx} align="right">
+                  {inventoryLabels.cost}
+                </TableCell>
+                <TableCell sx={nowrapHeaderSx} align="right">
+                  {inventoryLabels.sell}
+                </TableCell>
+                <TableCell sx={nowrapHeaderSx} align="right">
+                  {inventoryLabels.margin}
+                </TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {materialRows.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} sx={{ ...bodyCellSx, color: 'text.secondary' }}>
+                    {inventoryLabels.materialsEmpty}
+                  </TableCell>
+                </TableRow>
+              ) : (
+                materialRows.map((row) => {
+                  const isTotal = row.kind === 'total'
+                  return (
+                    <TableRow
+                      key={row.id}
+                      hover
+                      sx={isTotal ? { bgcolor: 'rgba(243, 235, 220, 0.7)' } : undefined}
+                    >
+                      <TableCell sx={frozenBodySx(isTotal)}>
+                        {isTotal ? (
+                          <Typography variant="body2" fontWeight={800}>
+                            {row.showTotalLabel ? 'Разом' : ''}
+                          </Typography>
+                        ) : (
+                          <Tooltip title={row.breakdown ?? ''} disableHoverListener={!row.breakdown}>
+                            <Typography variant="body2" fontWeight={700}>
+                              {row.name}
+                            </Typography>
+                          </Tooltip>
+                        )}
+                      </TableCell>
+                      <TableCell sx={nowrapCellSx}>{row.quantityLabel}</TableCell>
+                      <TableCell sx={nowrapCellSx} align="right">
+                        <Typography variant="body2" fontWeight={isTotal ? 800 : 400} noWrap>
+                          {moneyOrDash(row.cost, row.currency)}
+                        </Typography>
+                      </TableCell>
+                      <TableCell sx={nowrapCellSx} align="right">
+                        <Typography variant="body2" fontWeight={isTotal ? 800 : 400} noWrap>
+                          {moneyOrDash(row.sell, row.currency)}
+                        </Typography>
+                      </TableCell>
+                      <TableCell sx={nowrapCellSx} align="right">
+                        <Typography variant="body2" fontWeight={isTotal ? 800 : 400} noWrap>
+                          {moneyOrDash(row.margin, row.currency)}
+                        </Typography>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })
+              )}
+            </TableBody>
+          </Table>
+        </TableContainer>
       </DetailSection>
     </Stack>
   )

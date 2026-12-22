@@ -11,6 +11,8 @@ import {
   Stack,
   TextField,
   Typography,
+  useMediaQuery,
+  useTheme,
 } from '@mui/material'
 import CloseIcon from '@mui/icons-material/Close'
 import ReplayIcon from '@mui/icons-material/Replay'
@@ -72,6 +74,8 @@ export default function PhotoUploadDialog({ open, projectId, files, onClose, onC
   const [oversizedNames, setOversizedNames] = useState<string[]>([])
   const [batchError, setBatchError] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
+  const theme = useTheme()
+  const phoneDialog = useMediaQuery(theme.breakpoints.down('sm'))
 
   useEffect(() => {
     if (!open) return
@@ -179,11 +183,27 @@ export default function PhotoUploadDialog({ open, projectId, files, onClose, onC
   }
 
   return (
-    <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm">
-      <AppDialogTitle onClose={handleClose} closeDisabled={isBusy}>
+    <Dialog
+      open={open}
+      onClose={handleClose}
+      fullWidth
+      fullScreen={phoneDialog}
+      maxWidth="sm"
+      PaperProps={
+        phoneDialog ? { sx: { display: 'flex', flexDirection: 'column', height: '100%' } } : undefined
+      }
+    >
+      <AppDialogTitle
+        onClose={handleClose}
+        closeDisabled={isBusy}
+        sx={phoneDialog ? { flexShrink: 0 } : undefined}
+      >
         Завантаження фото
       </AppDialogTitle>
-      <DialogContent dividers>
+      <DialogContent
+        dividers
+        sx={phoneDialog ? { flex: 1, minHeight: 0, overflow: 'auto' } : undefined}
+      >
         <Stack spacing={2}>
           {truncated && (
             <Alert severity="info">Можна завантажити максимум {MAX_PHOTOS} фото за раз. Взято перші {MAX_PHOTOS}.</Alert>
@@ -302,7 +322,7 @@ export default function PhotoUploadDialog({ open, projectId, files, onClose, onC
           )}
         </Stack>
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={phoneDialog ? { flexShrink: 0 } : undefined}>
         <Button variant="text" onClick={handleClose} disabled={isBusy}>
           Скасувати
         </Button>
