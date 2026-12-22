@@ -181,6 +181,27 @@ public class WarehouseItemsController : ControllerBase
         }
     }
 
+    [HttpPut("{id:int}/units/{unitId:int}")]
+    public async Task<ActionResult<WarehouseItemDetailDto>> UpdateUnitSerial(
+        int id,
+        int unitId,
+        [FromBody] UpdateWarehouseUnitSerialRequest request,
+        CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await _warehouse.UpdateUnitSerialAsync(id, unitId, request, ct));
+        }
+        catch (NotFoundException)
+        {
+            return NotFound();
+        }
+        catch (ValidationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
     [HttpPut("{id:int}")]
     public async Task<ActionResult<WarehouseItemDetailDto>> Update(
         int id,

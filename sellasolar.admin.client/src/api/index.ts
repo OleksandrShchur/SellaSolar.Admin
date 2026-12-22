@@ -102,6 +102,7 @@ export const projectsApi = {
           requestedName: string
           requestedCategory: string
           requestedUnit: string
+          currency: string
         },
   ) => apiSend<ProjectItem>(`/api/projects/${id}/items`, 'POST', body),
   updateItem: (id: number, itemId: number, quantityNeeded: number) =>
@@ -112,6 +113,11 @@ export const projectsApi = {
     allocations: { warehouseStockLotId: number; quantity: number }[],
   ) =>
     apiSend<ProjectItem>(`/api/projects/${id}/items/${itemId}/allocations`, 'PUT', { allocations }),
+  setItemSerials: (
+    id: number,
+    itemId: number,
+    units: { unitId: number; serialNumber?: string | null }[],
+  ) => apiSend<ProjectItem>(`/api/projects/${id}/items/${itemId}/serials`, 'PUT', { units }),
   removeItem: (id: number, itemId: number) =>
     apiSend<void>(`/api/projects/${id}/items/${itemId}`, 'DELETE'),
   assignWorker: (id: number, userId: string, roleOnProject?: string) =>
@@ -203,8 +209,11 @@ export const warehouseApi = {
       receivedAt?: string | null
       allocateToProjectItemId?: number | null
       allocateQuantity?: number | null
+      serialNumbers?: (string | null)[]
     },
   ) => apiSend<WarehouseItemDetail>(`/api/warehouse-items/${id}/receive`, 'POST', body),
+  updateUnitSerial: (id: number, unitId: number, serialNumber: string | null) =>
+    apiSend<WarehouseItemDetail>(`/api/warehouse-items/${id}/units/${unitId}`, 'PUT', { serialNumber }),
   create: (body: unknown) => apiSend<WarehouseItemDetail>('/api/warehouse-items', 'POST', body),
   update: (id: number, body: unknown) =>
     apiSend<WarehouseItemDetail>(`/api/warehouse-items/${id}`, 'PUT', body),

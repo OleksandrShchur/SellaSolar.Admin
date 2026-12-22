@@ -103,6 +103,9 @@ public class ProjectReportService
             project.UseManualExchangeRates);
         var generatedAt = DateTime.Now;
         var logoPath = ResolveLogoPath();
+        var installationWarrantyYears = settings?.InstallationWarrantyYears > 0
+            ? settings.InstallationWarrantyYears
+            : 1;
         var pdf = BuildPdf(
             project,
             lines,
@@ -110,7 +113,8 @@ public class ProjectReportService
             logoPath,
             companyTitle,
             sellerLines,
-            equivalent);
+            equivalent,
+            installationWarrantyYears);
         var safeName = SanitizeFileName(project.Name);
         var fileName = $"akt-{safeName}-{generatedAt:yyyyMMdd}.pdf";
         return (pdf, fileName);
@@ -162,6 +166,9 @@ public class ProjectReportService
             Array.Empty<ReportRateLine>(),
             IsSameAsLineCurrencies: true,
             UseManualExchangeRates: false);
+        var installationWarrantyYears = overrideSettings?.InstallationWarrantyYears > 0
+            ? overrideSettings.InstallationWarrantyYears
+            : (settings?.InstallationWarrantyYears > 0 ? settings.InstallationWarrantyYears : 1);
         var pdf = BuildPdf(
             sampleProject,
             sampleLines,
@@ -169,7 +176,8 @@ public class ProjectReportService
             logoPath,
             companyTitle,
             sellerLines,
-            sampleEquivalent);
+            sampleEquivalent,
+            installationWarrantyYears);
         return (pdf, "akt-sample.pdf");
     }
 
@@ -192,6 +200,7 @@ public class ProjectReportService
         await _db.Projects
             .AsNoTracking()
             .Include(p => p.ProjectItems).ThenInclude(i => i.WarehouseItem)
+            .Include(p => p.ProjectItems).ThenInclude(i => i.WarehouseUnits)
             .Include(p => p.ProjectItems).ThenInclude(i => i.ProjectItemLotAllocations)
                 .ThenInclude(a => a.WarehouseStockLot)
             .Include(p => p.ProjectExpenses)
@@ -435,7 +444,8 @@ public class ProjectReportService
         string? logoPath,
         string companyTitle,
         IReadOnlyList<string> sellerLines,
-        ReportEquivalent equivalent)
+        ReportEquivalent equivalent,
+        int installationWarrantyYears)
     {
         QuestPDF.Settings.License = LicenseType.Community;
 
@@ -447,7 +457,7 @@ public class ProjectReportService
             .ToList();
         var singleLineCurrency = lineCurrencies.Count == 1 ? lineCurrencies[0] : null;
         var commissionDate = ResolveCommissionDate(project, generatedAt);
-        var warrantyEnd = commissionDate.AddYears(1);
+        var warrantyEnd = commissionDate.AddYears(installationWarrantyYears);
 
         return Document.Create(container =>
         {
@@ -583,16 +593,13 @@ public class ProjectReportService
 
                     col.Item().PaddingTop(6).Column(warranty =>
                     {
-                        warranty.Item().Text("Гарантія від виробника на обладнання Deye - 10 років.")
-                            .FontSize(8);
-                        warranty.Item().PaddingTop(2)
-                            .Text("Серійний номер інвертора: ________________")
-                            .FontSize(8);
-                        warranty.Item().PaddingTop(2)
-                            .Text("Серійний номер акумулятора: ________________")
-                            .FontSize(8);
+                        foreach (var line in BuildWarrantyLines(project, commissionDate))
+                        {
+                            warranty.Item().PaddingTop(2).Text(line).FontSize(8);
+                        }
+
                         warranty.Item().PaddingTop(2).Text(
-                                $"Гарантія на монтаж 1 рік. ({FormatShortDate(commissionDate)} - {FormatShortDate(warrantyEnd)}) " +
+                                $"Гарантія на монтаж {FormatYears(installationWarrantyYears)}. ({FormatShortDate(commissionDate)} - {FormatShortDate(warrantyEnd)}) " +
                                 $"Введення в експлуатацію СЕС: {FormatCommissionDate(commissionDate)}")
                             .FontSize(8);
                     });
@@ -733,6 +740,72 @@ public class ProjectReportService
         if (string.IsNullOrWhiteSpace(unit) || unit.Equals("шт", StringComparison.OrdinalIgnoreCase))
             return qty;
         return unit is "м" or "м." ? $"{qty}{unit}" : $"{qty} {unit}";
+    }
+
+    private static IReadOnlyList<string> BuildWarrantyLines(Project project, DateTime commissionDate)
+    {
+        var lines = new List<string>();
+        var items = project.ProjectItems ?? Array.Empty<ProjectItem>();
+        foreach (var item in items.OrderBy(i => i.WarehouseItem?.Name ?? i.RequestedName))
+        {
+            var warehouse = item.WarehouseItem;
+            if (warehouse is null)
+                continue;
+            if (!warehouse.TrackSerialNumber && !warehouse.HasManufacturerWarranty)
+                continue;
+
+            var name = warehouse.Name;
+            if (warehouse.HasManufacturerWarranty && warehouse.WarrantyYears is > 0)
+            {
+                var end = commissionDate.AddYears(warehouse.WarrantyYears.Value);
+                lines.Add(
+                    $"Гарантія від виробника на {name} — {FormatYears(warehouse.WarrantyYears.Value)}. " +
+                    $"({FormatShortDate(commissionDate)} - {FormatShortDate(end)})");
+            }
+
+            if (!warehouse.TrackSerialNumber)
+                continue;
+
+            var serials = (item.WarehouseUnits ?? Array.Empty<WarehouseUnit>())
+                .OrderBy(u => u.Id)
+                .Select(u => u.SerialNumber)
+                .ToList();
+            var needed = (int)decimal.Truncate(item.QuantityNeeded);
+            if (needed <= 0)
+                needed = serials.Count;
+            if (needed <= 0)
+                needed = 1;
+
+            for (var i = 0; i < needed; i++)
+            {
+                var serial = i < serials.Count && !string.IsNullOrWhiteSpace(serials[i])
+                    ? serials[i]
+                    : "________________";
+                var suffix = needed > 1 ? $" {i + 1}" : string.Empty;
+                lines.Add($"Серійний номер {name}{suffix}: {serial}");
+            }
+        }
+
+        if (lines.Count == 0)
+        {
+            lines.Add("Серійний номер інвертора: ________________");
+            lines.Add("Серійний номер акумулятора: ________________");
+        }
+
+        return lines;
+    }
+
+    private static string FormatYears(int years)
+    {
+        var n = Math.Abs(years) % 100;
+        var n1 = n % 10;
+        if (n is > 10 and < 20)
+            return $"{years} років";
+        if (n1 == 1)
+            return $"{years} рік";
+        if (n1 is >= 2 and <= 4)
+            return $"{years} роки";
+        return $"{years} років";
     }
 
     private static DateTime ResolveCommissionDate(Project project, DateTime today)

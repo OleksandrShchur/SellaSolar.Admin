@@ -45,6 +45,7 @@ import {
   renderInventoryCurrencySelectValue,
 } from '../utils/labels'
 import AppDialogTitle from '../components/AppDialogTitle'
+import SerialTrackingFields, { resizeSerials } from '../components/SerialTrackingFields'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { DetailField, DetailFieldGrid, DetailPanel, nestedCardPad } from '../components/DetailPanel'
 import { DetailPageSkeleton } from '../components/PageSkeletons'
@@ -82,6 +83,9 @@ export default function WarehouseDetailPage() {
     supplier: '',
     notes: '',
     lowStockThreshold: '',
+    trackSerialNumber: false,
+    hasManufacturerWarranty: false,
+    warrantyYears: '10',
   })
   const [receiveForm, setReceiveForm] = useState({
     quantity: '1',
@@ -89,7 +93,9 @@ export default function WarehouseDetailPage() {
     unitSellPrice: '',
     supplier: '',
     notes: '',
+    serialNumbers: [''] as string[],
   })
+  const [unitEdit, setUnitEdit] = useState<{ id: number; serialNumber: string } | null>(null)
 
   const load = async () => {
     setError(null)
@@ -116,6 +122,9 @@ export default function WarehouseDetailPage() {
       supplier: item.supplier ?? '',
       notes: item.notes ?? '',
       lowStockThreshold: item.lowStockThreshold?.toString() ?? '',
+      trackSerialNumber: Boolean(item.trackSerialNumber),
+      hasManufacturerWarranty: Boolean(item.hasManufacturerWarranty),
+      warrantyYears: item.warrantyYears?.toString() ?? '10',
     })
     setOpen(true)
     try {
@@ -137,6 +146,7 @@ export default function WarehouseDetailPage() {
       unitSellPrice: '',
       supplier: item.supplier ?? '',
       notes: '',
+      serialNumbers: item.trackSerialNumber ? [''] : [],
     })
     setReceiveOpen(true)
   }
@@ -166,6 +176,9 @@ export default function WarehouseDetailPage() {
         supplier: form.supplier || null,
         notes: form.notes || null,
         lowStockThreshold: form.lowStockThreshold === '' ? null : Number(form.lowStockThreshold),
+        trackSerialNumber: form.trackSerialNumber,
+        hasManufacturerWarranty: form.hasManufacturerWarranty,
+        warrantyYears: form.hasManufacturerWarranty ? Number(form.warrantyYears) : null,
       })
       setItem(updated ?? null)
       setOpen(false)
@@ -226,6 +239,7 @@ export default function WarehouseDetailPage() {
         unitSellPrice,
         supplier: receiveForm.supplier || null,
         notes: receiveForm.notes || null,
+        serialNumbers: item.trackSerialNumber ? receiveForm.serialNumbers : undefined,
       })
       setItem(updated ?? null)
       setReceiveOpen(false)
@@ -374,8 +388,62 @@ export default function WarehouseDetailPage() {
           <DetailField label="Поріг низького запасу" value={formatNumber(item.lowStockThreshold)} />
           <DetailField label={inventoryLabels.currency} value={getCurrencyLabel(item.currency)} />
           <DetailField fullWidth label="Примітки" value={item.notes || '—'} />
+          <DetailField
+            label={inventoryLabels.trackSerialNumber}
+            value={item.trackSerialNumber ? 'Так' : 'Ні'}
+          />
+          <DetailField
+            label={inventoryLabels.manufacturerWarranty}
+            value={
+              item.hasManufacturerWarranty && item.warrantyYears
+                ? `${item.warrantyYears} р.`
+                : 'Ні'
+            }
+          />
         </DetailFieldGrid>
       </DetailPanel>
+
+      {item.trackSerialNumber && (
+        <DetailPanel>
+          <Typography variant="subtitle1" fontWeight={800} mb={1.75} sx={{ letterSpacing: '-0.01em' }}>
+            {inventoryLabels.serialNumbers}
+          </Typography>
+          {(item.units ?? []).length === 0 ? (
+            <Typography color="text.secondary">Серійні одиниці з’являться після додавання на склад.</Typography>
+          ) : (
+            <Stack spacing={1}>
+              {(item.units ?? []).map((unit, index) => (
+                <Stack
+                  key={unit.id}
+                  direction={{ xs: 'column', sm: 'row' }}
+                  spacing={1}
+                  alignItems={{ sm: 'center' }}
+                  justifyContent="space-between"
+                >
+                  <Box>
+                    <Typography fontWeight={700}>
+                      {unit.serialNumber?.trim() ? unit.serialNumber : `Одиниця ${index + 1} · серійний не вказано`}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      {unit.projectName
+                        ? `Проект: ${unit.projectName}`
+                        : 'На складі'}
+                    </Typography>
+                  </Box>
+                  <Button
+                    size="small"
+                    onClick={() =>
+                      setUnitEdit({ id: unit.id, serialNumber: unit.serialNumber ?? '' })
+                    }
+                  >
+                    {unit.serialNumber ? 'Змінити' : 'Вказати'}
+                  </Button>
+                </Stack>
+              ))}
+            </Stack>
+          )}
+        </DetailPanel>
+      )}
 
       <DetailPanel>
         <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1.75} gap={1}>
@@ -571,6 +639,20 @@ export default function WarehouseDetailPage() {
               value={form.notes}
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
             />
+            <SerialTrackingFields
+              trackSerialNumber={form.trackSerialNumber}
+              hasManufacturerWarranty={form.hasManufacturerWarranty}
+              warrantyYears={form.warrantyYears}
+              serialNumbers={[]}
+              quantity={0}
+              showSerialInputs={false}
+              onTrackSerialNumber={(trackSerialNumber) => setForm({ ...form, trackSerialNumber })}
+              onHasManufacturerWarranty={(hasManufacturerWarranty) =>
+                setForm({ ...form, hasManufacturerWarranty })
+              }
+              onWarrantyYears={(warrantyYears) => setForm({ ...form, warrantyYears })}
+              onSerialNumbers={() => undefined}
+            />
           </Stack>
         </DialogContent>
         <DialogActions>
@@ -620,7 +702,16 @@ export default function WarehouseDetailPage() {
               required
               fullWidth
               value={receiveForm.quantity}
-              onChange={(e) => setReceiveForm({ ...receiveForm, quantity: e.target.value })}
+              onChange={(e) => {
+                const quantity = e.target.value
+                setReceiveForm({
+                  ...receiveForm,
+                  quantity,
+                  serialNumbers: item.trackSerialNumber
+                    ? resizeSerials(receiveForm.serialNumbers, Number(quantity))
+                    : [],
+                })
+              }}
               inputProps={{ min: 0.01, step: 'any' }}
             />
             <TextField
@@ -676,6 +767,20 @@ export default function WarehouseDetailPage() {
               value={receiveForm.notes}
               onChange={(e) => setReceiveForm({ ...receiveForm, notes: e.target.value })}
             />
+            {item.trackSerialNumber &&
+              receiveForm.serialNumbers.map((value, index) => (
+                <TextField
+                  key={index}
+                  label={`${inventoryLabels.serialNumber} ${index + 1}`}
+                  fullWidth
+                  value={value}
+                  onChange={(e) => {
+                    const serialNumbers = [...receiveForm.serialNumbers]
+                    serialNumbers[index] = e.target.value
+                    setReceiveForm({ ...receiveForm, serialNumbers })
+                  }}
+                />
+              ))}
           </Stack>
         </DialogContent>
         <DialogActions sx={phoneDialog ? { flexShrink: 0 } : undefined}>
@@ -838,6 +943,54 @@ export default function WarehouseDetailPage() {
               lotSellPrice === '' ||
               (lotEditSell != null && Number(lotSellPrice) < lotEditSell.unitCost)
             }
+          >
+            Зберегти
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={Boolean(unitEdit)} onClose={() => !saving && setUnitEdit(null)} fullWidth maxWidth="xs">
+        <AppDialogTitle onClose={() => setUnitEdit(null)} closeDisabled={saving}>
+          {inventoryLabels.serialNumber}
+        </AppDialogTitle>
+        <DialogContent>
+          <TextField
+            label={inventoryLabels.serialNumber}
+            fullWidth
+            sx={{ mt: 1 }}
+            value={unitEdit?.serialNumber ?? ''}
+            onChange={(e) =>
+              setUnitEdit((prev) => (prev ? { ...prev, serialNumber: e.target.value } : prev))
+            }
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button variant="text" onClick={() => setUnitEdit(null)} disabled={saving}>
+            Скасувати
+          </Button>
+          <Button
+            variant="contained"
+            disabled={saving || !unitEdit}
+            onClick={() => {
+              if (!unitEdit) return
+              void (async () => {
+                setSaving(true)
+                setError(null)
+                try {
+                  const updated = await warehouseApi.updateUnitSerial(
+                    itemId,
+                    unitEdit.id,
+                    unitEdit.serialNumber.trim() || null,
+                  )
+                  setItem(updated ?? null)
+                  setUnitEdit(null)
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : 'Не вдалося зберегти серійний номер')
+                } finally {
+                  setSaving(false)
+                }
+              })()
+            }}
           >
             Зберегти
           </Button>

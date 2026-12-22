@@ -192,7 +192,14 @@ BEGIN
         Notes               NVARCHAR(MAX)   NULL,
         LowStockThreshold   DECIMAL(18,2)   NULL,
         Currency            NVARCHAR(10)    NULL,
-        CONSTRAINT CK_WarehouseItems_Currency CHECK (Currency IS NULL OR Currency IN (N'USD', N'UAH', N'EUR'))
+        TrackSerialNumber   BIT             NOT NULL CONSTRAINT DF_WarehouseItems_TrackSerialNumber DEFAULT (0),
+        HasManufacturerWarranty BIT         NOT NULL CONSTRAINT DF_WarehouseItems_HasManufacturerWarranty DEFAULT (0),
+        WarrantyYears       INT             NULL,
+        CONSTRAINT CK_WarehouseItems_Currency CHECK (Currency IS NULL OR Currency IN (N'USD', N'UAH', N'EUR')),
+        CONSTRAINT CK_WarehouseItems_WarrantyYears CHECK (
+            (HasManufacturerWarranty = 0 AND WarrantyYears IS NULL)
+            OR (HasManufacturerWarranty = 1 AND WarrantyYears IS NOT NULL AND WarrantyYears >= 1 AND WarrantyYears <= 50)
+        )
     )
 END
 
@@ -397,6 +404,39 @@ BEGIN
         ON dbo.WarehouseStockLots (WarehouseItemId, ReceivedAt)
 END
 
+IF OBJECT_ID(N'dbo.WarehouseUnits', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.WarehouseUnits
+    (
+        Id INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_WarehouseUnits PRIMARY KEY,
+        WarehouseItemId INT NOT NULL,
+        WarehouseStockLotId INT NULL,
+        SerialNumber NVARCHAR(100) NULL,
+        ProjectItemId INT NULL,
+        CreatedAt DATETIME2 NOT NULL CONSTRAINT DF_WarehouseUnits_CreatedAt DEFAULT (SYSUTCDATETIME()),
+        UpdatedAt DATETIME2 NOT NULL CONSTRAINT DF_WarehouseUnits_UpdatedAt DEFAULT (SYSUTCDATETIME()),
+        CONSTRAINT FK_WarehouseUnits_WarehouseItems
+            FOREIGN KEY (WarehouseItemId) REFERENCES dbo.WarehouseItems (Id),
+        CONSTRAINT FK_WarehouseUnits_WarehouseStockLots
+            FOREIGN KEY (WarehouseStockLotId) REFERENCES dbo.WarehouseStockLots (Id) ON DELETE SET NULL,
+        CONSTRAINT FK_WarehouseUnits_ProjectItems
+            FOREIGN KEY (ProjectItemId) REFERENCES dbo.ProjectItems (Id) ON DELETE SET NULL
+    )
+
+    CREATE INDEX IX_WarehouseUnits_WarehouseItemId
+        ON dbo.WarehouseUnits (WarehouseItemId)
+
+    CREATE INDEX IX_WarehouseUnits_WarehouseStockLotId
+        ON dbo.WarehouseUnits (WarehouseStockLotId)
+
+    CREATE INDEX IX_WarehouseUnits_ProjectItemId
+        ON dbo.WarehouseUnits (ProjectItemId)
+
+    CREATE UNIQUE INDEX UQ_WarehouseUnits_SerialNumber
+        ON dbo.WarehouseUnits (SerialNumber)
+        WHERE SerialNumber IS NOT NULL
+END
+
 IF OBJECT_ID(N'dbo.ProjectItemLotAllocations', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.ProjectItemLotAllocations
@@ -520,8 +560,10 @@ BEGIN
         Address NVARCHAR(500) NOT NULL CONSTRAINT DF_AppSettings_Address DEFAULT N'селище Товсте, вул.С.Наливайка 67',
         Email NVARCHAR(200) NOT NULL CONSTRAINT DF_AppSettings_Email DEFAULT N'sella.solarix@gmail.com',
         Currency NVARCHAR(10) NOT NULL CONSTRAINT DF_AppSettings_Currency DEFAULT N'USD',
+        InstallationWarrantyYears INT NOT NULL CONSTRAINT DF_AppSettings_InstallationWarrantyYears DEFAULT (1),
         UpdatedAt DATETIME2 NOT NULL CONSTRAINT DF_AppSettings_UpdatedAt DEFAULT (SYSUTCDATETIME()),
-        CONSTRAINT CK_AppSettings_SingleRow CHECK (Id = 1)
+        CONSTRAINT CK_AppSettings_SingleRow CHECK (Id = 1),
+        CONSTRAINT CK_AppSettings_InstallationWarrantyYears CHECK (InstallationWarrantyYears >= 1 AND InstallationWarrantyYears <= 50)
     )
 END
 
@@ -579,5 +621,20 @@ END
 
 IF NOT EXISTS (SELECT 1 FROM dbo.__SchemaPatches WHERE PatchName = N'026_ProjectExpenseCurrency')
     INSERT INTO dbo.__SchemaPatches (PatchName) VALUES (N'026_ProjectExpenseCurrency')
+
+IF COL_LENGTH(N'dbo.WarehouseItems', N'TrackSerialNumber') IS NULL
+    EXEC(N'ALTER TABLE dbo.WarehouseItems ADD TrackSerialNumber BIT NOT NULL CONSTRAINT DF_WarehouseItems_TrackSerialNumber DEFAULT (0)')
+
+IF COL_LENGTH(N'dbo.WarehouseItems', N'HasManufacturerWarranty') IS NULL
+    EXEC(N'ALTER TABLE dbo.WarehouseItems ADD HasManufacturerWarranty BIT NOT NULL CONSTRAINT DF_WarehouseItems_HasManufacturerWarranty DEFAULT (0)')
+
+IF COL_LENGTH(N'dbo.WarehouseItems', N'WarrantyYears') IS NULL
+    EXEC(N'ALTER TABLE dbo.WarehouseItems ADD WarrantyYears INT NULL')
+
+IF COL_LENGTH(N'dbo.AppSettings', N'InstallationWarrantyYears') IS NULL
+    EXEC(N'ALTER TABLE dbo.AppSettings ADD InstallationWarrantyYears INT NOT NULL CONSTRAINT DF_AppSettings_InstallationWarrantyYears DEFAULT (1)')
+
+IF NOT EXISTS (SELECT 1 FROM dbo.__SchemaPatches WHERE PatchName = N'027_WarehouseSerialsAndWarranty')
+    INSERT INTO dbo.__SchemaPatches (PatchName) VALUES (N'027_WarehouseSerialsAndWarranty')
 
 PRINT N'FreshInstall completed. Connect the app and set Auth:SeedAdmins passwords.'

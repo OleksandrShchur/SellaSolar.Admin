@@ -17,10 +17,12 @@ namespace SellaSolar.Admin.Application.Services;
 public class ProjectMaterialsService
 {
     private readonly SellaSolarAdminContext _db;
+    private readonly WarehouseSerialService _serials;
 
-    public ProjectMaterialsService(SellaSolarAdminContext db)
+    public ProjectMaterialsService(SellaSolarAdminContext db, WarehouseSerialService serials)
     {
         _db = db;
+        _serials = serials;
     }
 
     public async Task<ProjectItemDto> AddItemAsync(int projectId, AssignProjectItemRequest request, CancellationToken ct = default)
@@ -124,6 +126,8 @@ public class ProjectMaterialsService
         if (item.WarehouseItem is not null && item.Project.Status == ProjectStatuses.Completed)
             RestoreConsumedAllocations(item);
 
+        await _serials.UnassignProjectItemUnitsAsync(item.Id, ct);
+
         item.Project.UpdatedAt = DateTime.UtcNow;
 
         _db.ProjectItems.Remove(item);
@@ -146,6 +150,9 @@ public class ProjectMaterialsService
                 .ThenInclude(a => a.WarehouseStockLot)
             .FirstOrDefaultAsync(pi => pi.Id == projectItemId && pi.ProjectId == projectId, ct)
             ?? throw new NotFoundException($"Project item {projectItemId} was not found.");
+
+        if (item.WarehouseItem?.TrackSerialNumber == true)
+            WarehouseSerialService.RequireWholeQuantity(request.QuantityNeeded, "Потрібна кількість");
 
         if (item.Project.Status == ProjectStatuses.Completed)
             throw new ConflictException(
@@ -176,6 +183,27 @@ public class ProjectMaterialsService
         ApplyCostFromStock(item);
         item.Project.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync(ct);
+
+        await _serials.SyncProjectItemUnitsAsync(item, ct);
+        await _db.SaveChangesAsync(ct);
+
+        return await MapCatalogAsync(item, item.WarehouseItem!, ct);
+    }
+
+    public async Task<ProjectItemDto> SetItemSerialsAsync(
+        int projectId,
+        int projectItemId,
+        SetProjectItemSerialsRequest request,
+        CancellationToken ct = default)
+    {
+        await _serials.SetProjectItemSerialsAsync(projectId, projectItemId, request, ct);
+
+        var item = await _db.ProjectItems
+            .Include(pi => pi.WarehouseItem)
+            .Include(pi => pi.ProjectItemLotAllocations)
+                .ThenInclude(a => a.WarehouseStockLot)
+            .Include(pi => pi.WarehouseUnits)
+            .FirstAsync(pi => pi.Id == projectItemId, ct);
 
         return await MapCatalogAsync(item, item.WarehouseItem!, ct);
     }
@@ -211,6 +239,8 @@ public class ProjectMaterialsService
         {
             if (input.Quantity <= 0)
                 throw new ValidationException("Кількість розподілу повинна бути більшою за нуль.");
+            if (item.WarehouseItem.TrackSerialNumber)
+                WarehouseSerialService.RequireWholeQuantity(input.Quantity, "Кількість розподілу");
         }
 
         var total = inputs.Sum(a => a.Quantity);
@@ -270,6 +300,9 @@ public class ProjectMaterialsService
         await _db.Entry(item).Collection(i => i.ProjectItemLotAllocations).Query()
             .Include(a => a.WarehouseStockLot)
             .LoadAsync(ct);
+
+        await _serials.SyncProjectItemUnitsAsync(item, ct);
+        await _db.SaveChangesAsync(ct);
 
         return await MapCatalogAsync(item, item.WarehouseItem, ct);
     }
@@ -354,6 +387,9 @@ public class ProjectMaterialsService
             ct));
         ApplyCostFromStock(item);
         item.Project.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync(ct);
+
+        await _serials.SyncProjectItemUnitsAsync(item, ct);
         await _db.SaveChangesAsync(ct);
     }
 
@@ -453,6 +489,9 @@ public class ProjectMaterialsService
         var warehouseItem = await _db.WarehouseItems.FirstOrDefaultAsync(w => w.Id == warehouseItemId, ct)
             ?? throw new NotFoundException($"Warehouse item {warehouseItemId} was not found.");
 
+        if (warehouseItem.TrackSerialNumber)
+            WarehouseSerialService.RequireWholeQuantity(quantityNeeded, "Потрібна кількість");
+
         var nameLower = warehouseItem.Name.ToLower();
         var alreadyAssigned = await _db.ProjectItems
             .AnyAsync(pi =>
@@ -485,6 +524,9 @@ public class ProjectMaterialsService
         var fromStock = entity.ProjectItemLotAllocations.Sum(a => a.Quantity);
         ApplyDerivedStockFields(entity, fromStock, maxFromStock);
         ApplyCostFromStock(entity);
+        await _db.SaveChangesAsync(ct);
+
+        await _serials.SyncProjectItemUnitsAsync(entity, ct);
         await _db.SaveChangesAsync(ct);
 
         return await MapCatalogAsync(entity, warehouseItem, ct);
@@ -839,7 +881,12 @@ public class ProjectMaterialsService
             allocationDtos,
             costFromStock,
             sellFromStock,
-            warehouseItem.Currency);
+            warehouseItem.Currency,
+            warehouseItem.TrackSerialNumber,
+            warehouseItem.HasManufacturerWarranty,
+            warehouseItem.WarrantyYears,
+            await MapAssignedSerialsAsync(entity, ct),
+            await MapAvailableSerialsAsync(entity, ct));
     }
 
     /// <summary>
@@ -907,7 +954,12 @@ public class ProjectMaterialsService
             allocationDtos,
             costFromStock,
             sellFromStock,
-            warehouseItem.Currency);
+            warehouseItem.Currency,
+            warehouseItem.TrackSerialNumber,
+            warehouseItem.HasManufacturerWarranty,
+            warehouseItem.WarrantyYears,
+            MapAssignedSerials(entity),
+            MapAvailableSerials(entity, warehouseItem));
     }
 
     internal static ProjectItemDto MapNonCatalog(ProjectItem entity) =>
@@ -928,4 +980,72 @@ public class ProjectMaterialsService
             CostFromStock: null,
             SellFromStock: null,
             Currency: null);
+
+    private async Task<IReadOnlyList<ProjectItemSerialDto>> MapAssignedSerialsAsync(
+        ProjectItem entity,
+        CancellationToken ct)
+    {
+        var units = entity.WarehouseUnits?.Count > 0
+            ? entity.WarehouseUnits.ToList()
+            : await _db.WarehouseUnits.AsNoTracking()
+                .Where(u => u.ProjectItemId == entity.Id)
+                .OrderBy(u => u.Id)
+                .ToListAsync(ct);
+
+        return units
+            .Where(u => u.ProjectItemId == entity.Id)
+            .OrderBy(u => u.Id)
+            .Select(WarehouseSerialService.MapProjectSerial)
+            .ToList();
+    }
+
+    private async Task<IReadOnlyList<ProjectItemSerialDto>> MapAvailableSerialsAsync(
+        ProjectItem entity,
+        CancellationToken ct)
+    {
+        if (entity.WarehouseItemId is null)
+            return Array.Empty<ProjectItemSerialDto>();
+
+        var lotIds = (entity.ProjectItemLotAllocations ?? Array.Empty<ProjectItemLotAllocation>())
+            .Select(a => a.WarehouseStockLotId)
+            .ToHashSet();
+
+        var units = await _db.WarehouseUnits.AsNoTracking()
+            .Where(u =>
+                u.WarehouseItemId == entity.WarehouseItemId.Value &&
+                (u.ProjectItemId == null || u.ProjectItemId == entity.Id) &&
+                (u.WarehouseStockLotId == null || lotIds.Contains(u.WarehouseStockLotId.Value)))
+            .OrderBy(u => u.Id)
+            .ToListAsync(ct);
+
+        return units.Select(WarehouseSerialService.MapProjectSerial).ToList();
+    }
+
+    private static IReadOnlyList<ProjectItemSerialDto> MapAssignedSerials(ProjectItem entity)
+    {
+        var units = entity.WarehouseUnits ?? Array.Empty<WarehouseUnit>();
+        return units
+            .Where(u => u.ProjectItemId == entity.Id)
+            .OrderBy(u => u.Id)
+            .Select(WarehouseSerialService.MapProjectSerial)
+            .ToList();
+    }
+
+    private static IReadOnlyList<ProjectItemSerialDto> MapAvailableSerials(
+        ProjectItem entity,
+        WarehouseItem warehouseItem)
+    {
+        var lotIds = (entity.ProjectItemLotAllocations ?? Array.Empty<ProjectItemLotAllocation>())
+            .Select(a => a.WarehouseStockLotId)
+            .ToHashSet();
+
+        var units = warehouseItem.WarehouseUnits ?? Array.Empty<WarehouseUnit>();
+        return units
+            .Where(u =>
+                (u.ProjectItemId == null || u.ProjectItemId == entity.Id) &&
+                (u.WarehouseStockLotId == null || lotIds.Contains(u.WarehouseStockLotId.Value) || u.ProjectItemId == entity.Id))
+            .OrderBy(u => u.Id)
+            .Select(WarehouseSerialService.MapProjectSerial)
+            .ToList();
+    }
 }

@@ -316,6 +316,31 @@ public class ProjectsController : ControllerBase
         }
     }
 
+    [HttpPut("{id:int}/items/{itemId:int}/serials")]
+    public async Task<ActionResult<ProjectItemDto>> SetItemSerials(
+        int id,
+        int itemId,
+        [FromBody] SetProjectItemSerialsRequest request,
+        CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await _projects.SetItemSerialsAsync(id, itemId, request, ct));
+        }
+        catch (NotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (ValidationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (ConflictException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
+    }
+
     [HttpDelete("{id:int}/items/{itemId:int}")]
     public async Task<IActionResult> RemoveItem(int id, int itemId, CancellationToken ct)
     {

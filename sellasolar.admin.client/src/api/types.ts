@@ -89,6 +89,17 @@ export interface ProjectItem {
   sellFromStock?: number | null
   /** Warehouse item currency. */
   currency?: InventoryCurrency | string | null
+  trackSerialNumber?: boolean
+  hasManufacturerWarranty?: boolean
+  warrantyYears?: number | null
+  assignedSerials?: ProjectItemSerial[]
+  availableSerials?: ProjectItemSerial[]
+}
+
+export interface ProjectItemSerial {
+  unitId: number
+  serialNumber?: string | null
+  lotId?: number | null
 }
 
 export interface ProjectExchangeRate {
@@ -184,6 +195,9 @@ export interface WarehouseItemList {
   isLowStock: boolean
   usedInProjectsCount: number
   quantityToOrder: number
+  trackSerialNumber?: boolean
+  hasManufacturerWarranty?: boolean
+  warrantyYears?: number | null
 }
 
 export interface WarehouseLotProjectUsage {
@@ -231,6 +245,20 @@ export interface WarehouseItemDetail {
   isLowStock: boolean
   lots: WarehouseStockLot[]
   projects: WarehouseItemProjectUsage[]
+  trackSerialNumber?: boolean
+  hasManufacturerWarranty?: boolean
+  warrantyYears?: number | null
+  units?: WarehouseUnit[]
+}
+
+export interface WarehouseUnit {
+  id: number
+  serialNumber?: string | null
+  lotId?: number | null
+  projectItemId?: number | null
+  projectId?: number | null
+  projectName?: string | null
+  projectStatus?: ProjectStatus | null
 }
 
 export interface NonCatalogPurchaseRequest {
@@ -257,6 +285,7 @@ export interface AppSettings {
   address: string
   email: string
   currency: 'USD' | 'UAH' | 'EUR' | string
+  installationWarrantyYears: number
   updatedAt: string
 }
 
@@ -271,4 +300,5 @@ export interface UpdateAppSettingsRequest {
   address: string
   email: string
   currency: string
+  installationWarrantyYears: number
 }

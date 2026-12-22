@@ -199,6 +199,8 @@ public class ProjectService
             .AsNoTracking()
             .Include(p => p.ProjectCustomData)
             .Include(p => p.ProjectItems).ThenInclude(i => i.WarehouseItem)
+                .ThenInclude(w => w!.WarehouseUnits)
+            .Include(p => p.ProjectItems).ThenInclude(i => i.WarehouseUnits)
             .Include(p => p.ProjectItems).ThenInclude(i => i.ProjectItemLotAllocations)
                 .ThenInclude(a => a.WarehouseStockLot)
             .Include(p => p.ProjectWorkers)
@@ -341,6 +343,13 @@ public class ProjectService
         SetProjectItemAllocationsRequest request,
         CancellationToken ct = default) =>
         _materials.SetAllocationsAsync(projectId, projectItemId, request, ct);
+
+    public Task<ProjectItemDto> SetItemSerialsAsync(
+        int projectId,
+        int projectItemId,
+        SetProjectItemSerialsRequest request,
+        CancellationToken ct = default) =>
+        _materials.SetItemSerialsAsync(projectId, projectItemId, request, ct);
 
     public Task RemoveItemAsync(int projectId, int projectItemId, CancellationToken ct = default) =>
         _materials.RemoveItemAsync(projectId, projectItemId, ct);

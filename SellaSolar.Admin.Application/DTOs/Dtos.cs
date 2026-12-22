@@ -58,7 +58,17 @@ public record ProjectItemDto(
     /// <summary>Sum of quantity × unitSellPrice when all allocated lots have sell price. Null otherwise.</summary>
     decimal? SellFromStock,
     /// <summary>Warehouse item currency (USD/UAH/EUR). Null for legacy / non-catalog.</summary>
-    string? Currency);
+    string? Currency,
+    bool TrackSerialNumber = false,
+    bool HasManufacturerWarranty = false,
+    int? WarrantyYears = null,
+    IReadOnlyList<ProjectItemSerialDto>? AssignedSerials = null,
+    IReadOnlyList<ProjectItemSerialDto>? AvailableSerials = null);
+
+public record ProjectItemSerialDto(
+    int UnitId,
+    string? SerialNumber,
+    int? LotId);
 
 public record ProjectWorkerDto(
     int Id,
@@ -198,7 +208,10 @@ public record WarehouseItemListDto(
     string? Currency,
     bool IsLowStock,
     int UsedInProjectsCount,
-    decimal QuantityToOrder);
+    decimal QuantityToOrder,
+    bool TrackSerialNumber = false,
+    bool HasManufacturerWarranty = false,
+    int? WarrantyYears = null);
 
 public record WarehouseLotProjectUsageDto(
     int ProjectId,
@@ -234,7 +247,20 @@ public record WarehouseItemDetailDto(
     string? Currency,
     bool IsLowStock,
     IReadOnlyList<WarehouseStockLotDto> Lots,
-    IReadOnlyList<WarehouseItemProjectUsageDto> Projects);
+    IReadOnlyList<WarehouseItemProjectUsageDto> Projects,
+    bool TrackSerialNumber = false,
+    bool HasManufacturerWarranty = false,
+    int? WarrantyYears = null,
+    IReadOnlyList<WarehouseUnitDto>? Units = null);
+
+public record WarehouseUnitDto(
+    int Id,
+    string? SerialNumber,
+    int? LotId,
+    int? ProjectItemId,
+    int? ProjectId,
+    string? ProjectName,
+    string? ProjectStatus);
 
 public record WarehouseItemProjectUsageDto(
     int ProjectId,
@@ -257,7 +283,11 @@ public record CreateWarehouseItemRequest(
     decimal? UnitSellPrice,
     string? Supplier,
     string? Notes,
-    decimal? LowStockThreshold);
+    decimal? LowStockThreshold,
+    bool TrackSerialNumber = false,
+    bool HasManufacturerWarranty = false,
+    int? WarrantyYears = null,
+    IReadOnlyList<string?>? SerialNumbers = null);
 
 public record UpdateWarehouseItemRequest(
     string Name,
@@ -267,7 +297,10 @@ public record UpdateWarehouseItemRequest(
     string Currency,
     string? Supplier,
     string? Notes,
-    decimal? LowStockThreshold);
+    decimal? LowStockThreshold,
+    bool TrackSerialNumber = false,
+    bool HasManufacturerWarranty = false,
+    int? WarrantyYears = null);
 
 public record PromotePurchaseRequestToCatalogRequest(string Currency);
 
@@ -279,7 +312,15 @@ public record ReceiveWarehouseStockRequest(
     string? Notes,
     DateTime? ReceivedAt,
     int? AllocateToProjectItemId,
-    decimal? AllocateQuantity);
+    decimal? AllocateQuantity,
+    IReadOnlyList<string?>? SerialNumbers = null);
+
+public record UpdateWarehouseUnitSerialRequest(string? SerialNumber);
+
+public record SetProjectItemSerialsRequest(
+    IReadOnlyList<ProjectItemSerialInput> Units);
+
+public record ProjectItemSerialInput(int UnitId, string? SerialNumber);
 
 public record UpdateWarehouseStockLotRequest(decimal UnitSellPrice);
 

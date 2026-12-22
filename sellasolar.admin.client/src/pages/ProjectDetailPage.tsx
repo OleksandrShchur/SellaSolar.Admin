@@ -572,6 +572,10 @@ export default function ProjectDetailPage() {
   const [allocLots, setAllocLots] = useState<WarehouseStockLot[]>([])
   const [allocQtyByLot, setAllocQtyByLot] = useState<Record<number, string>>({})
   const [allocError, setAllocError] = useState<string | null>(null)
+  const [serialItem, setSerialItem] = useState<ProjectItem | null>(null)
+  const [serialRows, setSerialRows] = useState<{ unitId: number; serialNumber: string }[]>([])
+  const [serialError, setSerialError] = useState<string | null>(null)
+  const [serialSaving, setSerialSaving] = useState(false)
 
   const [workerOpen, setWorkerOpen] = useState(false)
   const [workers, setWorkers] = useState<UserListItem[]>([])
@@ -849,7 +853,7 @@ export default function ProjectDetailPage() {
     setError(null)
     try {
       const updated = await projectsApi.updateCurrency(projectId, currency || null)
-      setProject(updated)
+      if (updated) setProject(updated)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не вдалося зберегти валюту проєкту')
     } finally {
@@ -863,7 +867,7 @@ export default function ProjectDetailPage() {
     setError(null)
     try {
       const updated = await projectsApi.refreshExchangeRates(projectId, true)
-      setProject(updated)
+      if (updated) setProject(updated)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не вдалося оновити курси з Говерли')
     } finally {
@@ -891,7 +895,7 @@ export default function ProjectDetailPage() {
         useManualExchangeRates: true,
         rates,
       })
-      setProject(updated)
+      if (updated) setProject(updated)
       return true
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не вдалося зберегти свій курс')
@@ -909,7 +913,7 @@ export default function ProjectDetailPage() {
       const updated = await projectsApi.setManualExchangeRates(projectId, {
         useManualExchangeRates: enabled,
       })
-      setProject(updated)
+      if (updated) setProject(updated)
     } catch (err) {
       setError(
         err instanceof Error
@@ -1118,6 +1122,46 @@ export default function ProjectDetailPage() {
       await load()
     } finally {
       setEditItemSaving(false)
+    }
+  }
+
+  const openSerials = (item: ProjectItem) => {
+    const assigned = item.assignedSerials ?? []
+    const available = item.availableSerials ?? []
+    const needed = Math.max(0, Math.trunc(item.quantityFromStock || item.quantityNeeded))
+    const rows = assigned.map((s) => ({
+      unitId: s.unitId,
+      serialNumber: s.serialNumber ?? '',
+    }))
+    for (const unit of available) {
+      if (rows.length >= needed) break
+      if (rows.some((r) => r.unitId === unit.unitId)) continue
+      rows.push({ unitId: unit.unitId, serialNumber: unit.serialNumber ?? '' })
+    }
+    setSerialItem(item)
+    setSerialRows(rows)
+    setSerialError(null)
+  }
+
+  const saveSerials = async () => {
+    if (!serialItem) return
+    setSerialSaving(true)
+    setSerialError(null)
+    try {
+      await projectsApi.setItemSerials(
+        projectId,
+        serialItem.id,
+        serialRows.map((row) => ({
+          unitId: row.unitId,
+          serialNumber: row.serialNumber.trim() || null,
+        })),
+      )
+      setSerialItem(null)
+      await load()
+    } catch (err) {
+      setSerialError(err instanceof Error ? err.message : 'Не вдалося зберегти серійні номери')
+    } finally {
+      setSerialSaving(false)
     }
   }
 
@@ -2003,6 +2047,14 @@ export default function ProjectDetailPage() {
                       <Typography variant="body2" mt={0.5}>
                         {inventoryLabels.needed}: {formatNumber(item.quantityNeeded)}
                       </Typography>
+                      {item.trackSerialNumber && (item.assignedSerials?.length ?? 0) > 0 && (
+                        <Typography variant="body2" color="text.secondary" mt={0.5}>
+                          {inventoryLabels.serialNumbers}:{' '}
+                          {item.assignedSerials!
+                            .map((s) => s.serialNumber?.trim() || 'не вказано')
+                            .join(', ')}
+                        </Typography>
+                      )}
                     </Box>
                   )
                 }
@@ -2018,6 +2070,16 @@ export default function ProjectDetailPage() {
                     icon: <EditOutlinedIcon fontSize="small" />,
                     onClick: () => void openEditItem(item),
                   },
+                  ...(item.trackSerialNumber
+                    ? [
+                        {
+                          key: 'serials',
+                          label: inventoryLabels.serialNumbers,
+                          icon: <EditOutlinedIcon fontSize="small" />,
+                          onClick: () => openSerials(item),
+                        } satisfies RowActionItem,
+                      ]
+                    : []),
                   { kind: 'divider', key: 'del-div' },
                   {
                     key: 'delete',
@@ -2101,6 +2163,16 @@ export default function ProjectDetailPage() {
                           </>
                         )}
                       </Typography>
+                      {item.trackSerialNumber && (
+                        <Typography variant="body2" color="text.secondary" mt={0.5}>
+                          {inventoryLabels.serialNumbers}:{' '}
+                          {(item.assignedSerials ?? []).length === 0
+                            ? 'ще не призначено'
+                            : item.assignedSerials!
+                                .map((s) => s.serialNumber?.trim() || 'не вказано')
+                                .join(', ')}
+                        </Typography>
+                      )}
                       {canManage && (showPurchaseHint || showAllocHint) && (
                         <Stack direction="row" spacing={0.75} mt={1} flexWrap="wrap" useFlexGap>
                           {showPurchaseHint && (
@@ -3067,6 +3139,98 @@ export default function ProjectDetailPage() {
               {inventoryLabels.generateReportDownload}
             </Button>
           )}
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(serialItem)}
+        onClose={() => !serialSaving && setSerialItem(null)}
+        fullWidth
+        maxWidth="sm"
+      >
+        <AppDialogTitle onClose={() => setSerialItem(null)} closeDisabled={serialSaving}>
+          {inventoryLabels.serialNumbers}
+        </AppDialogTitle>
+        <DialogContent>
+          <Stack spacing={2} mt={1}>
+            {serialItem && (
+              <Typography variant="body2" color="text.secondary">
+                {serialItem.name}
+              </Typography>
+            )}
+            {serialError && (
+              <Alert severity="error" onClose={() => setSerialError(null)}>
+                {serialError}
+              </Alert>
+            )}
+            {serialRows.length === 0 ? (
+              <Typography color="text.secondary">
+                Спочатку розподіліть цей матеріал по партіях складу.
+              </Typography>
+            ) : (
+              serialRows.map((row, index) => (
+                <Stack key={row.unitId} spacing={1}>
+                  {(serialItem?.availableSerials?.length ?? 0) > 1 && (
+                    <FormControl fullWidth>
+                      <InputLabel id={`serial-unit-${row.unitId}`}>Одиниця {index + 1}</InputLabel>
+                      <Select
+                        labelId={`serial-unit-${row.unitId}`}
+                        label={`Одиниця ${index + 1}`}
+                        value={row.unitId}
+                        onChange={(e) => {
+                          const unitId = Number(e.target.value)
+                          const unit = serialItem?.availableSerials?.find((s) => s.unitId === unitId)
+                          setSerialRows((prev) =>
+                            prev.map((r, i) =>
+                              i === index
+                                ? { unitId, serialNumber: unit?.serialNumber ?? r.serialNumber }
+                                : r,
+                            ),
+                          )
+                        }}
+                      >
+                        {(serialItem?.availableSerials ?? []).map((unit) => (
+                          <MenuItem
+                            key={unit.unitId}
+                            value={unit.unitId}
+                            disabled={serialRows.some(
+                              (r, i) => i !== index && r.unitId === unit.unitId,
+                            )}
+                          >
+                            {unit.serialNumber?.trim() || `Одиниця #${unit.unitId}`}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                    </FormControl>
+                  )}
+                  <TextField
+                    label={`${inventoryLabels.serialNumber} ${index + 1}`}
+                    fullWidth
+                    value={row.serialNumber}
+                    onChange={(e) =>
+                      setSerialRows((prev) =>
+                        prev.map((r, i) =>
+                          i === index ? { ...r, serialNumber: e.target.value } : r,
+                        ),
+                      )
+                    }
+                  />
+                </Stack>
+              ))
+            )}
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button variant="text" onClick={() => setSerialItem(null)} disabled={serialSaving}>
+            Скасувати
+          </Button>
+          <Button
+            variant="contained"
+            onClick={() => void saveSerials()}
+            disabled={serialSaving || serialRows.length === 0}
+          >
+            Зберегти
+          </Button>
         </DialogActions>
       </Dialog>
 

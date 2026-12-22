@@ -2,6 +2,7 @@
 -- Run this only when you want a clean slate, then run FreshInstall.sql.
 -- Hosting-safe: no GO / USE / statement semicolons.
 
+IF OBJECT_ID(N'dbo.WarehouseUnits', N'U') IS NOT NULL DROP TABLE dbo.WarehouseUnits
 IF OBJECT_ID(N'dbo.ProjectItemLotAllocations', N'U') IS NOT NULL DROP TABLE dbo.ProjectItemLotAllocations
 IF OBJECT_ID(N'dbo.WarehouseStockLots', N'U') IS NOT NULL DROP TABLE dbo.WarehouseStockLots
 IF OBJECT_ID(N'dbo.ProjectExpenses', N'U') IS NOT NULL DROP TABLE dbo.ProjectExpenses
