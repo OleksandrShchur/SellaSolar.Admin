@@ -41,6 +41,7 @@ import UndoOutlinedIcon from '@mui/icons-material/UndoOutlined'
 import PlayArrowOutlinedIcon from '@mui/icons-material/PlayArrowOutlined'
 import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined'
 import ReplayOutlinedIcon from '@mui/icons-material/ReplayOutlined'
+import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined'
 import { projectsApi, warehouseApi, usersApi } from '../api'
 import type {
   InventoryCurrency,
@@ -1911,23 +1912,12 @@ export default function ProjectDetailPage() {
                 {project.workers.map((worker) => (
                   <Box
                     key={worker.id}
-                    role="link"
-                    tabIndex={0}
-                    onClick={() => navigate(`/users/${worker.userId}`)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault()
-                        navigate(`/users/${worker.userId}`)
-                      }
-                    }}
                     sx={{
                       p: nestedCardPad,
                       borderRadius: 2,
                       border: '1.5px solid',
                       borderColor: 'divider',
                       bgcolor: 'rgba(243, 235, 220, 0.45)',
-                      cursor: 'pointer',
-                      '&:hover': { boxShadow: 1, borderColor: 'primary.dark' },
                     }}
                   >
                     <Stack direction="row" alignItems="flex-start" spacing={1}>
@@ -1941,30 +1931,37 @@ export default function ProjectDetailPage() {
                               href={toTelHref(worker.phone)!}
                               underline="hover"
                               color="inherit"
-                              onClick={(e) => e.stopPropagation()}
                             >
                               {formatPhone(worker.phone)}
                             </Link>
                           ) : (
                             '—'
                           )}
-                          {worker.roleOnProject ? ` · Роль: ${worker.roleOnProject}` : ''} ·{' '}
-                          {formatDateTime(worker.assignedAt)}
+                          {worker.roleOnProject ? ` · Роль: ${worker.roleOnProject}` : ''}
                         </Typography>
                       </Box>
-                      {project.status !== 'Completed' && (
-                        <RowActionsMenu
-                          items={[
-                            {
-                              key: 'remove',
-                              label: 'Прибрати з проекту',
-                              icon: <DeleteIcon fontSize="small" />,
-                              onClick: () => setPendingDelete({ kind: 'worker', worker }),
-                              tone: 'danger',
-                            },
-                          ]}
-                        />
-                      )}
+                      <RowActionsMenu
+                        items={[
+                          {
+                            key: 'details',
+                            label: 'Переглянути деталі',
+                            icon: <VisibilityOutlinedIcon fontSize="small" />,
+                            onClick: () => navigate(`/users/${worker.userId}`),
+                          },
+                          ...(project.status !== 'Completed'
+                            ? [
+                                { kind: 'divider' as const, key: 'remove-div' },
+                                {
+                                  key: 'remove',
+                                  label: 'Прибрати з проекту',
+                                  icon: <DeleteIcon fontSize="small" />,
+                                  onClick: () => setPendingDelete({ kind: 'worker', worker }),
+                                  tone: 'danger' as const,
+                                },
+                              ]
+                            : []),
+                        ]}
+                      />
                     </Stack>
                   </Box>
                 ))}
