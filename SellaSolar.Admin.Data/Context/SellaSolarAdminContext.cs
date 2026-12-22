@@ -78,6 +78,7 @@ public partial class SellaSolarAdminContext : DbContext
         {
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_ProjectExpenses_CreatedAt");
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_ProjectExpenses_UpdatedAt");
+            entity.Property(e => e.Currency).HasMaxLength(10);
 
             entity.HasOne(d => d.Project).WithMany(p => p.ProjectExpenses).HasConstraintName("FK_ProjectExpenses_Projects");
         });

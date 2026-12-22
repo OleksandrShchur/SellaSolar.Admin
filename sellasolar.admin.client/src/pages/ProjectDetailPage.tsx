@@ -61,7 +61,6 @@ import {
   digitsOnly,
   formatDate,
   formatDateTime,
-  formatMoney,
   formatNumber,
   formatPhone,
   formatPhoneInput,
@@ -87,6 +86,7 @@ import { brandColors } from '../theme'
 import { DetailPageSkeleton } from '../components/PageSkeletons'
 import PhotoLightbox from '../components/PhotoLightbox'
 import PhotoUploadDialog from '../components/PhotoUploadDialog'
+import ProjectExpensesTab from '../components/ProjectExpensesTab'
 import RowActionsMenu, { type RowActionItem } from '../components/RowActionsMenu'
 import ScrollableTabs from '../components/ScrollableTabs'
 import { ProjectStatusChip } from '../components/StatusChips'
@@ -149,6 +149,10 @@ function neededRateCurrencies(project: ProjectDetail): string[] {
   const codes = new Set<string>()
   for (const item of project.items) {
     const from = (item.currency ?? '').trim().toUpperCase()
+    if (from && from !== to) codes.add(from)
+  }
+  for (const expense of project.expenses ?? []) {
+    const from = (expense.currency ?? '').trim().toUpperCase()
     if (from && from !== to) codes.add(from)
   }
   for (const rate of project.exchangeRates ?? []) {
@@ -438,6 +442,7 @@ export default function ProjectDetailPage() {
     amount: '',
     expenseDate: '',
     notes: '',
+    currency: '' as '' | InventoryCurrency,
   })
   const [expenseSaving, setExpenseSaving] = useState(false)
 
@@ -550,30 +555,6 @@ export default function ProjectDetailPage() {
     )
     return warehouseItems.filter((w) => !assigned.has(w.id))
   }, [warehouseItems, project])
-
-  const materialsCostTotal = useMemo(() => {
-    if (!project) return 0
-    return project.items.reduce((sum, item) => sum + (item.costFromStock ?? 0), 0)
-  }, [project])
-
-  const materialsSellTotal = useMemo(() => {
-    if (!project) return 0
-    return project.items.reduce((sum, item) => sum + (item.sellFromStock ?? 0), 0)
-  }, [project])
-
-  const materialsMarginTotal = materialsSellTotal - materialsCostTotal
-
-  const manualExpensesTotal = useMemo(() => {
-    if (!project) return 0
-    return (project.expenses ?? []).reduce((sum, e) => sum + e.amount, 0)
-  }, [project])
-
-  const expensesGrandTotal = materialsSellTotal + manualExpensesTotal
-
-  const stockExpenseItems = useMemo(() => {
-    if (!project) return []
-    return project.items.filter((item) => !item.isNonCatalog && item.quantityFromStock > 0)
-  }, [project])
 
   const openEdit = () => {
     if (!project) return
@@ -832,17 +813,6 @@ export default function ProjectDetailPage() {
     }
   }
 
-  const formatCostBreakdown = (item: ProjectItem) => {
-    const allocs = item.allocations ?? []
-    if (allocs.length === 0) return null
-    const parts = allocs.map((a) => {
-      const sell =
-        a.unitSellPrice != null ? `/${formatNumber(a.unitSellPrice)}` : '/—'
-      return `${formatNumber(a.quantity)}×${formatNumber(a.unitCost)}${sell}`
-    })
-    return parts.join(' + ')
-  }
-
   const saveEditItem = async () => {
     if (editingItemId == null) return
     const qty = Number(editQuantityNeeded)
@@ -997,7 +967,13 @@ export default function ProjectDetailPage() {
 
   const openAddExpense = () => {
     setEditingExpense(null)
-    setExpenseForm({ category: '', amount: '', expenseDate: '', notes: '' })
+    setExpenseForm({
+      category: '',
+      amount: '',
+      expenseDate: '',
+      notes: '',
+      currency: (project?.currency as InventoryCurrency | null | undefined) ?? '',
+    })
     setExpenseOpen(true)
   }
 
@@ -1008,6 +984,7 @@ export default function ProjectDetailPage() {
       amount: String(expense.amount),
       expenseDate: expense.expenseDate ? expense.expenseDate.slice(0, 10) : '',
       notes: expense.notes ?? '',
+      currency: (expense.currency as InventoryCurrency | null | undefined) ?? '',
     })
     setExpenseOpen(true)
   }
@@ -1023,6 +1000,10 @@ export default function ProjectDetailPage() {
       setError('Сума повинна бути більшою за нуль')
       return
     }
+    if (!expenseForm.currency) {
+      setError(inventoryLabels.expenseCurrencyRequired)
+      return
+    }
     setExpenseSaving(true)
     setError(null)
     const body = {
@@ -1030,6 +1011,7 @@ export default function ProjectDetailPage() {
       amount,
       expenseDate: expenseForm.expenseDate || null,
       notes: expenseForm.notes.trim() || null,
+      currency: expenseForm.currency,
     }
     try {
       if (editingExpense) {
@@ -1872,143 +1854,13 @@ export default function ProjectDetailPage() {
 
           {canManageProject && (
             <TabPanel value={tab} index={2} direction={tabDirection}>
-              <Stack spacing={2.5}>
-                <DetailFieldGrid columns={{ xs: 1, sm: 2, md: 5 }}>
-                  <DetailField
-                    label={inventoryLabels.costFromStock}
-                    value={formatMoney(materialsCostTotal)}
-                  />
-                  <DetailField
-                    label={inventoryLabels.sellFromStock}
-                    value={formatMoney(materialsSellTotal)}
-                  />
-                  <DetailField label={inventoryLabels.margin} value={formatMoney(materialsMarginTotal)} />
-                  <DetailField label="Виконані роботи" value={formatMoney(manualExpensesTotal)} />
-                  <DetailField label="Разом (акт)" value={formatMoney(expensesGrandTotal)} />
-                </DetailFieldGrid>
-
-                <DetailSection title="Матеріали зі складу">
-                  <Stack spacing={1.5}>
-                    {stockExpenseItems.map((item) => (
-                      <Box
-                        key={`stock-${item.id}`}
-                        sx={{
-                          p: nestedCardPad,
-                          borderRadius: 2,
-                          border: '1.5px solid',
-                          borderColor: 'divider',
-                          bgcolor: 'rgba(243, 235, 220, 0.45)',
-                        }}
-                      >
-                        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'center' }}>
-                          <Box flex={1}>
-                            <Typography fontWeight={700}>
-                              {item.name}{' '}
-                              <Typography component="span" color="text.secondary">
-                                ({item.category}, {item.unit})
-                              </Typography>
-                            </Typography>
-                            <Typography variant="body2" mt={0.5} color="text.secondary">
-                              {inventoryLabels.needed}: {formatNumber(item.quantityNeeded)}
-                              {formatCostBreakdown(item) && <> · {formatCostBreakdown(item)}</>}
-                            </Typography>
-                            <Typography variant="body2" mt={0.5} color="text.secondary">
-                              {inventoryLabels.cost}: {formatMoney(item.costFromStock)}
-                              {' · '}
-                              {inventoryLabels.sell}: {formatMoney(item.sellFromStock)}
-                              {' · '}
-                              {inventoryLabels.margin}:{' '}
-                              {formatMoney(
-                                (item.sellFromStock ?? 0) - (item.costFromStock ?? 0),
-                              )}
-                            </Typography>
-                          </Box>
-                          <Typography fontWeight={800}>{formatMoney(item.sellFromStock)}</Typography>
-                          <Chip size="small" variant="outlined" label="Склад" />
-                        </Stack>
-                      </Box>
-                    ))}
-                    {stockExpenseItems.length === 0 && (
-                      <Typography color="text.secondary">
-                        Немає вартості зі складу. Розподіліть партії на вкладці «Матеріали».
-                      </Typography>
-                    )}
-                  </Stack>
-                </DetailSection>
-
-                <DetailSection>
-                  <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
-                    <Typography variant="subtitle1" fontWeight={800} sx={{ letterSpacing: '-0.01em' }}>
-                      Виконані роботи
-                    </Typography>
-                    {project.status !== 'Completed' && (
-                      <Button
-                        variant="contained"
-                        color="primary"
-                        size={isSmUp ? 'medium' : 'small'}
-                        onClick={openAddExpense}
-                        aria-label="Додати витрату"
-                        sx={!isSmUp ? { minWidth: 0, px: 1, flexShrink: 0, borderRadius: 1.5 } : undefined}
-                      >
-                        {isSmUp ? 'Додати витрату' : <AddIcon />}
-                      </Button>
-                    )}
-                  </Stack>
-                  <Stack spacing={1.25}>
-                    {(project.expenses ?? []).map((expense) => (
-                      <Box
-                        key={expense.id}
-                        sx={{
-                          p: nestedCardPad,
-                          borderRadius: 2,
-                          border: '1.5px solid',
-                          borderColor: 'divider',
-                          bgcolor: 'rgba(243, 235, 220, 0.45)',
-                          '&:hover': { boxShadow: 1, borderColor: 'primary.dark' },
-                        }}
-                      >
-                        <Stack direction="row" spacing={1} alignItems="flex-start">
-                          <Box flex={1} sx={{ minWidth: 0 }}>
-                            <Typography fontWeight={700}>{expense.category}</Typography>
-                            <Typography variant="body2" mt={0.5} color="text.secondary">
-                              {expense.expenseDate
-                                ? formatDate(expense.expenseDate)
-                                : 'Дата не вказана'}
-                              {expense.notes ? ` · ${expense.notes}` : ''}
-                            </Typography>
-                          </Box>
-                          <Typography fontWeight={800} sx={{ flexShrink: 0, pt: 0.25 }}>
-                            {formatMoney(expense.amount)}
-                          </Typography>
-                          {project.status !== 'Completed' && (
-                            <RowActionsMenu
-                              items={[
-                                {
-                                  key: 'edit',
-                                  label: 'Редагувати',
-                                  icon: <EditOutlinedIcon fontSize="small" />,
-                                  onClick: () => openEditExpense(expense),
-                                },
-                                { kind: 'divider', key: 'del-div' },
-                                {
-                                  key: 'delete',
-                                  label: 'Видалити',
-                                  icon: <DeleteIcon fontSize="small" />,
-                                  onClick: () => setPendingDelete({ kind: 'expense', expense }),
-                                  tone: 'danger',
-                                },
-                              ]}
-                            />
-                          )}
-                        </Stack>
-                      </Box>
-                    ))}
-                    {(project.expenses ?? []).length === 0 && (
-                      <Typography color="text.secondary">Інших витрат ще немає</Typography>
-                    )}
-                  </Stack>
-                </DetailSection>
-              </Stack>
+              <ProjectExpensesTab
+                project={project}
+                isSmUp={isSmUp}
+                onAddExpense={openAddExpense}
+                onEditExpense={openEditExpense}
+                onDeleteExpense={(expense) => setPendingDelete({ kind: 'expense', expense })}
+              />
             </TabPanel>
           )}
 
@@ -2684,8 +2536,32 @@ export default function ProjectDetailPage() {
               value={expenseForm.category}
               onChange={(e) => setExpenseForm({ ...expenseForm, category: e.target.value })}
             />
+            <FormControl fullWidth required>
+              <InputLabel id="expense-currency-label">{inventoryLabels.currency}</InputLabel>
+              <Select
+                labelId="expense-currency-label"
+                label={inventoryLabels.currency}
+                value={expenseForm.currency}
+                onChange={(e) =>
+                  setExpenseForm({
+                    ...expenseForm,
+                    currency: e.target.value as '' | InventoryCurrency,
+                  })
+                }
+              >
+                {INVENTORY_CURRENCIES.map((c) => (
+                  <MenuItem key={c.code} value={c.code}>
+                    {c.label}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
             <TextField
-              label="Сума ($)"
+              label={
+                expenseForm.currency
+                  ? `Сума (${getCurrencySymbol(expenseForm.currency)})`
+                  : 'Сума'
+              }
               fullWidth
               required
               value={expenseForm.amount}

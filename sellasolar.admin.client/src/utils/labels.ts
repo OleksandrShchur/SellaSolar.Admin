@@ -373,6 +373,10 @@ export const inventoryLabels = {
   allocateLots: 'Розподілити партії',
   costFromStock: 'Собівартість зі складу',
   sellFromStock: 'Продаж зі складу',
+  expenseCurrencyRequired: 'Оберіть валюту витрати',
+  materialsEmpty: 'Матеріали ще не додано',
+  workEmpty: 'Виконаних робіт ще немає',
+  allocated: 'Розподілено',
   /** Shorter labels when qty is already fully assigned from stock. */
   cost: 'Собівартість',
   sell: 'Продаж',

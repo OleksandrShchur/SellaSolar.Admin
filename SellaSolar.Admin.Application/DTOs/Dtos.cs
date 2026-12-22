@@ -82,7 +82,9 @@ public record ProjectExpenseDto(
     DateTime? ExpenseDate,
     string? Notes,
     DateTime CreatedAt,
-    DateTime UpdatedAt);
+    DateTime UpdatedAt,
+    /// <summary>USD / UAH / EUR.</summary>
+    string Currency);
 
 public record ProjectExchangeRateDto(
     string FromCurrency,
@@ -171,13 +173,15 @@ public record CreateProjectExpenseRequest(
     string Category,
     decimal Amount,
     DateTime? ExpenseDate,
-    string? Notes);
+    string? Notes,
+    string Currency);
 
 public record UpdateProjectExpenseRequest(
     string Category,
     decimal Amount,
     DateTime? ExpenseDate,
-    string? Notes);
+    string? Notes,
+    string Currency);
 
 public record WarehouseItemListDto(
     int Id,
