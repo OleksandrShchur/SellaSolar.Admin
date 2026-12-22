@@ -711,9 +711,23 @@ export default function WarehousePage() {
         </Box>
       )}
 
-      <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="sm">
-        <AppDialogTitle onClose={() => setOpen(false)}>Нова позиція складу</AppDialogTitle>
-        <DialogContent>
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        fullWidth
+        fullScreen={isXs}
+        maxWidth="md"
+        PaperProps={
+          isXs ? { sx: { display: 'flex', flexDirection: 'column', height: '100%' } } : undefined
+        }
+      >
+        <AppDialogTitle
+          onClose={() => setOpen(false)}
+          sx={isXs ? { flexShrink: 0 } : undefined}
+        >
+          Нова позиція складу
+        </AppDialogTitle>
+        <DialogContent sx={isXs ? { flex: 1, minHeight: 0, overflow: 'auto' } : undefined}>
           <Stack spacing={2} mt={1}>
             <TextField
               label="Назва"
@@ -737,85 +751,103 @@ export default function WarehousePage() {
                 />
               )}
             />
-            <TextField
-              label="Одиниця"
-              required
-              fullWidth
-              value={form.unit}
-              onChange={(e) => setForm({ ...form, unit: e.target.value })}
-            />
-            <FormControl fullWidth required>
-              <InputLabel id="warehouse-create-currency-label">{inventoryLabels.currency}</InputLabel>
-              <Select
-                labelId="warehouse-create-currency-label"
-                label={inventoryLabels.currency}
-                value={form.currency}
-                displayEmpty
-                renderValue={renderInventoryCurrencySelectValue}
-                onChange={(e) =>
-                  setForm({ ...form, currency: e.target.value as '' | InventoryCurrency })
+            <Stack
+              direction={{ xs: 'column', sm: 'row' }}
+              spacing={2}
+              alignItems={{ sm: 'flex-start' }}
+            >
+              <TextField
+                label="Одиниця"
+                required
+                fullWidth
+                value={form.unit}
+                onChange={(e) => setForm({ ...form, unit: e.target.value })}
+              />
+              <FormControl fullWidth required>
+                <InputLabel id="warehouse-create-currency-label">{inventoryLabels.currency}</InputLabel>
+                <Select
+                  labelId="warehouse-create-currency-label"
+                  label={inventoryLabels.currency}
+                  value={form.currency}
+                  displayEmpty
+                  renderValue={renderInventoryCurrencySelectValue}
+                  onChange={(e) =>
+                    setForm({ ...form, currency: e.target.value as '' | InventoryCurrency })
+                  }
+                >
+                  {INVENTORY_CURRENCIES.map((c) => (
+                    <MenuItem key={c.code} value={c.code}>
+                      {c.label}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Stack>
+            <Stack
+              direction={{ xs: 'column', sm: 'row' }}
+              spacing={2}
+              alignItems={{ sm: 'flex-start' }}
+            >
+              <TextField
+                label="Кількість на складі"
+                type="number"
+                required
+                fullWidth
+                value={form.quantityInStock}
+                onChange={(e) => setForm({ ...form, quantityInStock: e.target.value })}
+                helperText="Якщо > 0 — створюється початкова партія"
+              />
+              <TextField
+                label="Поріг низького запасу"
+                type="number"
+                fullWidth
+                value={form.lowStockThreshold}
+                onChange={(e) => setForm({ ...form, lowStockThreshold: e.target.value })}
+              />
+            </Stack>
+            <Stack
+              direction={{ xs: 'column', sm: 'row' }}
+              spacing={2}
+              alignItems={{ sm: 'flex-start' }}
+            >
+              <TextField
+                label={inventoryLabels.unitCost}
+                type="number"
+                fullWidth
+                value={form.unitCost}
+                onChange={(e) => setForm({ ...form, unitCost: e.target.value })}
+                helperText="Для початкової партії (необов’язково)"
+              />
+              <TextField
+                label={inventoryLabels.unitSellPrice}
+                type="number"
+                fullWidth
+                required={Number(form.quantityInStock) > 0}
+                value={form.unitSellPrice}
+                onChange={(e) => setForm({ ...form, unitSellPrice: e.target.value })}
+                inputProps={{
+                  min: form.unitCost === '' ? 0 : Number(form.unitCost),
+                  step: 'any',
+                }}
+                error={
+                  form.unitSellPrice !== '' &&
+                  form.unitCost !== '' &&
+                  Number(form.unitSellPrice) < Number(form.unitCost)
                 }
-              >
-                {INVENTORY_CURRENCIES.map((c) => (
-                  <MenuItem key={c.code} value={c.code}>
-                    {c.label}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-            <TextField
-              label="Кількість на складі"
-              type="number"
-              required
-              fullWidth
-              value={form.quantityInStock}
-              onChange={(e) => setForm({ ...form, quantityInStock: e.target.value })}
-              helperText="Якщо > 0 — створюється початкова партія"
-            />
-            <TextField
-              label={inventoryLabels.unitCost}
-              type="number"
-              fullWidth
-              value={form.unitCost}
-              onChange={(e) => setForm({ ...form, unitCost: e.target.value })}
-              helperText="Для початкової партії (необов’язково)"
-            />
-            <TextField
-              label={inventoryLabels.unitSellPrice}
-              type="number"
-              fullWidth
-              required={Number(form.quantityInStock) > 0}
-              value={form.unitSellPrice}
-              onChange={(e) => setForm({ ...form, unitSellPrice: e.target.value })}
-              inputProps={{
-                min: form.unitCost === '' ? 0 : Number(form.unitCost),
-                step: 'any',
-              }}
-              error={
-                form.unitSellPrice !== '' &&
-                form.unitCost !== '' &&
-                Number(form.unitSellPrice) < Number(form.unitCost)
-              }
-              helperText={
-                form.unitSellPrice !== '' &&
-                form.unitCost !== '' &&
-                Number(form.unitSellPrice) < Number(form.unitCost)
-                  ? inventoryLabels.sellPriceBelowCost
-                  : 'Обов’язково, якщо кількість > 0'
-              }
-            />
+                helperText={
+                  form.unitSellPrice !== '' &&
+                  form.unitCost !== '' &&
+                  Number(form.unitSellPrice) < Number(form.unitCost)
+                    ? inventoryLabels.sellPriceBelowCost
+                    : 'Обов’язково, якщо кількість > 0'
+                }
+              />
+            </Stack>
             <TextField
               label="Постачальник"
               fullWidth
               value={form.supplier}
               onChange={(e) => setForm({ ...form, supplier: e.target.value })}
-            />
-            <TextField
-              label="Поріг низького запасу"
-              type="number"
-              fullWidth
-              value={form.lowStockThreshold}
-              onChange={(e) => setForm({ ...form, lowStockThreshold: e.target.value })}
             />
             <TextField
               label="Примітки"
@@ -827,7 +859,7 @@ export default function WarehousePage() {
             />
           </Stack>
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={isXs ? { flexShrink: 0 } : undefined}>
           <Button variant="text" onClick={() => setOpen(false)}>
             Скасувати
           </Button>

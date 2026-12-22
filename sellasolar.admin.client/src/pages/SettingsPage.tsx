@@ -1,7 +1,6 @@
 import {
   lazy,
   Suspense,
-  useEffect,
   useState,
   type FormEvent,
 } from 'react'
@@ -31,6 +30,7 @@ import { useSettings } from '../settings/SettingsContext'
 import { settingsApi } from '../api'
 import type { UpdateAppSettingsRequest } from '../api/types'
 import AppDialogTitle from '../components/AppDialogTitle'
+import ConfirmDialog from '../components/ConfirmDialog'
 import {
   DetailField,
   DetailFieldGrid,
@@ -44,6 +44,8 @@ import {
 } from '../utils/labels'
 
 const PdfPreview = lazy(() => import('../components/PdfPreview'))
+
+const SETTINGS_EDIT_FORM_ID = 'settings-edit-form'
 
 /** Invisible placeholder that still occupies one FormHelperText line. */
 const FIELD_HELPER_SPACE = '\u00a0'
@@ -105,11 +107,13 @@ function toForm(settings: Partial<UpdateAppSettingsRequest> | null | undefined):
 export default function SettingsPage() {
   const theme = useTheme()
   const isMobile = useMediaQuery(theme.breakpoints.down('md'))
+  const phoneDialog = useMediaQuery(theme.breakpoints.down('sm'))
   const { settings, updateSettingsState } = useSettings()
 
   const [form, setForm] = useState<UpdateAppSettingsRequest>(DEFAULT_SETTINGS)
   const [editSnapshot, setEditSnapshot] = useState<UpdateAppSettingsRequest | null>(null)
   const [editing, setEditing] = useState(false)
+  const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [touched, setTouched] = useState<Partial<Record<SettingsTextField, boolean>>>({})
 
@@ -129,11 +133,7 @@ export default function SettingsPage() {
     severity: 'success',
   })
 
-  useEffect(() => {
-    if (settings && !editing) {
-      setForm(toForm(settings))
-    }
-  }, [settings, editing])
+  const viewForm = toForm(settings)
 
   const handleFieldChange = (field: keyof UpdateAppSettingsRequest, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }))
@@ -164,13 +164,15 @@ export default function SettingsPage() {
     setForm(next)
     setEditSnapshot(next)
     setTouched({})
+    setDiscardConfirmOpen(false)
     setEditing(true)
   }
 
-  const handleCancelEdit = () => {
+  const closeEditor = () => {
     setForm(toForm(settings))
     setEditSnapshot(null)
     setTouched({})
+    setDiscardConfirmOpen(false)
     setEditing(false)
   }
 
@@ -178,6 +180,15 @@ export default function SettingsPage() {
     editSnapshot != null && JSON.stringify(form) !== JSON.stringify(editSnapshot)
   const formValid = SETTINGS_TEXT_FIELDS.every((field) => getFieldError(field) === null)
   const canSave = isDirty && formValid
+
+  const handleRequestClose = () => {
+    if (saving) return
+    if (isDirty) {
+      setDiscardConfirmOpen(true)
+      return
+    }
+    closeEditor()
+  }
 
   const handleSaveSettings = async (e: FormEvent) => {
     e.preventDefault()
@@ -197,6 +208,7 @@ export default function SettingsPage() {
       setForm(toForm(updated))
       setEditSnapshot(null)
       setTouched({})
+      setDiscardConfirmOpen(false)
       setEditing(false)
       setSnackbar({
         open: true,
@@ -218,7 +230,7 @@ export default function SettingsPage() {
   const handleOpenPdfPreview = async () => {
     setPdfGenerating(true)
     try {
-      const { blob, fileName } = await settingsApi.sampleReport(form)
+      const { blob, fileName } = await settingsApi.sampleReport(viewForm)
       if (pdfPreviewUrl) URL.revokeObjectURL(pdfPreviewUrl)
       const pdfBlob = blob.type === 'application/pdf' ? blob : new Blob([blob], { type: 'application/pdf' })
       const url = URL.createObjectURL(pdfBlob)
@@ -251,238 +263,288 @@ export default function SettingsPage() {
     a.remove()
   }
 
+  const phoneDialogPaperSx = phoneDialog
+    ? { display: 'flex', flexDirection: 'column' as const, height: '100%' }
+    : {
+        maxHeight: '90dvh',
+        display: 'flex',
+        flexDirection: 'column' as const,
+      }
+  const phoneDialogContentSx = {
+    flex: 1,
+    minHeight: 0,
+    overflow: 'auto' as const,
+  }
+
   return (
     <>
-      <form onSubmit={handleSaveSettings} noValidate>
-        <Stack spacing={2.5}>
-          {/* Company & Payment Information */}
-          <Box sx={{ p: panelPad, ...surfaceSx }}>
-            <Stack
-              direction="row"
-              alignItems="center"
-              justifyContent="space-between"
-              spacing={1}
-              sx={{ mb: { xs: 1.25, sm: 1.75 } }}
-            >
-              <Stack direction="row" alignItems="center" spacing={1} sx={{ minWidth: 0 }}>
-                <ReceiptLongIcon
-                  color="primary"
-                  sx={{ flexShrink: 0, fontSize: { xs: 22, sm: 24 } }}
-                />
-                <Typography
-                  fontWeight={700}
-                  sx={{
-                    fontSize: { xs: '1rem', sm: '1.25rem' },
-                    lineHeight: { xs: 1.25, sm: 1.35 },
-                  }}
-                >
-                  Реквізити та інформація про оплату
-                </Typography>
-              </Stack>
-
-              {!editing && (
-                <>
-                  <Tooltip title="Редагувати">
-                    <IconButton
-                      color="primary"
-                      size="small"
-                      onClick={handleStartEdit}
-                      aria-label="Редагувати"
-                      sx={{
-                        display: { xs: 'inline-flex', sm: 'none' },
-                        flexShrink: 0,
-                        border: '1px solid',
-                        borderColor: 'primary.main',
-                        borderRadius: 1.5,
-                      }}
-                    >
-                      <EditOutlinedIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                  <Button
-                    variant="outlined"
-                    size="small"
-                    startIcon={<EditOutlinedIcon />}
-                    onClick={handleStartEdit}
-                    sx={{
-                      display: { xs: 'none', sm: 'inline-flex' },
-                      flexShrink: 0,
-                      textTransform: 'none',
-                      fontWeight: 600,
-                    }}
-                  >
-                    Редагувати
-                  </Button>
-                </>
-              )}
-            </Stack>
-            <Divider sx={{ mb: { xs: 1.75, sm: 2.5 } }} />
-
-            {editing ? (
-              <Stack spacing={1.5}>
-                <Box
-                  sx={{
-                    display: 'grid',
-                    gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
-                    columnGap: 2,
-                    rowGap: 0,
-                    alignItems: 'start',
-                  }}
-                >
-                  <TextField
-                    label="Назва компанії / бренду"
-                    value={form.companyName}
-                    onChange={(e) => handleFieldChange('companyName', e.target.value)}
-                    required
-                    size="small"
-                    sx={fieldHelperSx}
-                    {...fieldErrorProps('companyName')}
-                  />
-                  <TextField
-                    label="Продавець / Виконавець"
-                    value={form.sellerName}
-                    onChange={(e) => handleFieldChange('sellerName', e.target.value)}
-                    required
-                    size="small"
-                    sx={fieldHelperSx}
-                    {...fieldErrorProps('sellerName')}
-                  />
-                  <TextField
-                    label="Назва банку"
-                    value={form.bankName}
-                    onChange={(e) => handleFieldChange('bankName', e.target.value)}
-                    required
-                    size="small"
-                    sx={fieldHelperSx}
-                    {...fieldErrorProps('bankName')}
-                  />
-                  <TextField
-                    label="IBAN (розрахунковий рахунок)"
-                    value={form.iban}
-                    onChange={(e) => handleFieldChange('iban', e.target.value)}
-                    required
-                    size="small"
-                    sx={fieldHelperSx}
-                    {...fieldErrorProps('iban')}
-                  />
-                  <TextField
-                    label="Код ЄДРПОУ / ІПН"
-                    value={form.edrpou}
-                    onChange={(e) => handleFieldChange('edrpou', digitsOnly(e.target.value))}
-                    required
-                    size="small"
-                    inputMode="numeric"
-                    inputProps={{ inputMode: 'numeric', pattern: '[0-9]*' }}
-                    sx={fieldHelperSx}
-                    {...fieldErrorProps('edrpou')}
-                  />
-                  <TextField
-                    label="МФО банку"
-                    value={form.mfo}
-                    onChange={(e) => handleFieldChange('mfo', digitsOnly(e.target.value))}
-                    required
-                    size="small"
-                    inputMode="numeric"
-                    inputProps={{ inputMode: 'numeric', pattern: '[0-9]*' }}
-                    sx={fieldHelperSx}
-                    {...fieldErrorProps('mfo')}
-                  />
-                  <TextField
-                    label="Контактний телефон"
-                    value={form.phone}
-                    onChange={(e) =>
-                      handleFieldChange('phone', formatContactPhoneInput(e.target.value))
-                    }
-                    required
-                    size="small"
-                    type="tel"
-                    inputMode="tel"
-                    sx={fieldHelperSx}
-                    inputProps={{ inputMode: 'tel' }}
-                    {...fieldErrorProps('phone')}
-                  />
-                  <TextField
-                    label="Контактний e-mail"
-                    value={form.email}
-                    type="email"
-                    onChange={(e) => handleFieldChange('email', e.target.value)}
-                    required
-                    size="small"
-                    sx={fieldHelperSx}
-                    {...fieldErrorProps('email')}
-                  />
-                  <TextField
-                    label="Юридична та фактична адреса"
-                    value={form.address}
-                    onChange={(e) => handleFieldChange('address', e.target.value)}
-                    required
-                    size="small"
-                    multiline
-                    rows={2}
-                    sx={{ ...fieldHelperSx, gridColumn: '1 / -1' }}
-                    {...fieldErrorProps('address')}
-                  />
-                </Box>
-
-                <Stack direction="row" spacing={1} justifyContent="flex-end" alignItems="center">
-                  <Button type="button" variant="text" color="primary" onClick={handleCancelEdit} disabled={saving}>
-                    Скасувати
-                  </Button>
-                  <Button
-                    type="submit"
-                    variant="contained"
-                    color="primary"
-                    disabled={saving || !canSave}
-                  >
-                    {saving ? 'Збереження…' : 'Зберегти'}
-                  </Button>
-                </Stack>
-              </Stack>
-            ) : (
-              <DetailFieldGrid columns={{ xs: 1, sm: 2 }}>
-                <DetailField label="Назва компанії / бренду" value={form.companyName} />
-                <DetailField label="Продавець / Виконавець" value={form.sellerName} />
-                <DetailField label="Назва банку" value={form.bankName} />
-                <DetailField label="IBAN (розрахунковий рахунок)" value={form.iban} />
-                <DetailField label="Код ЄДРПОУ / ІПН" value={form.edrpou} />
-                <DetailField label="МФО банку" value={form.mfo} />
-                <DetailField label="Контактний телефон" value={form.phone} />
-                <DetailField label="Контактний e-mail" value={form.email} />
-                <DetailField fullWidth label="Юридична та фактична адреса" value={form.address} />
-              </DetailFieldGrid>
-            )}
-          </Box>
-
-          {/* Document Sheet Preview */}
-          <Box sx={{ p: panelPad, ...surfaceSx }}>
-            <Stack
-              direction={{ xs: 'column', sm: 'row' }}
-              justifyContent="space-between"
-              alignItems={{ sm: 'center' }}
-              spacing={1.5}
-            >
-              <Box>
-                <Typography variant="h6" fontWeight={700}>
-                  Зразок документа: Акт приймання-передачі
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  Точне відображення форми документа, як у згенерованому PDF.
-                </Typography>
-              </Box>
-              <Button
-                variant="outlined"
+      <Stack spacing={2.5}>
+        {/* Company & Payment Information */}
+        <Box sx={{ p: panelPad, ...surfaceSx }}>
+          <Stack
+            direction="row"
+            alignItems="center"
+            justifyContent="space-between"
+            spacing={1}
+            sx={{ mb: { xs: 1.25, sm: 1.75 } }}
+          >
+            <Stack direction="row" alignItems="center" spacing={1} sx={{ minWidth: 0 }}>
+              <ReceiptLongIcon
                 color="primary"
-                startIcon={pdfGenerating ? <CircularProgress size={16} color="inherit" /> : <PictureAsPdfIcon />}
-                onClick={handleOpenPdfPreview}
-                disabled={pdfGenerating}
-                sx={{ textTransform: 'none', fontWeight: 600 }}
+                sx={{ flexShrink: 0, fontSize: { xs: 22, sm: 24 } }}
+              />
+              <Typography
+                fontWeight={700}
+                sx={{
+                  fontSize: { xs: '1rem', sm: '1.25rem' },
+                  lineHeight: { xs: 1.25, sm: 1.35 },
+                }}
               >
-                {pdfGenerating ? 'Генерація...' : 'Відкрити у форматі PDF'}
-              </Button>
+                Реквізити та інформація про оплату
+              </Typography>
             </Stack>
+
+            <Tooltip title="Редагувати">
+              <IconButton
+                color="primary"
+                size="small"
+                onClick={handleStartEdit}
+                aria-label="Редагувати"
+                sx={{
+                  display: { xs: 'inline-flex', sm: 'none' },
+                  flexShrink: 0,
+                  border: '1px solid',
+                  borderColor: 'primary.main',
+                  borderRadius: 1.5,
+                }}
+              >
+                <EditOutlinedIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<EditOutlinedIcon />}
+              onClick={handleStartEdit}
+              sx={{
+                display: { xs: 'none', sm: 'inline-flex' },
+                flexShrink: 0,
+                textTransform: 'none',
+                fontWeight: 600,
+              }}
+            >
+              Редагувати
+            </Button>
+          </Stack>
+          <Divider sx={{ mb: { xs: 1.75, sm: 2.5 } }} />
+
+          <DetailFieldGrid columns={{ xs: 1, sm: 2 }}>
+            <DetailField label="Назва компанії / бренду" value={viewForm.companyName} />
+            <DetailField label="Продавець / Виконавець" value={viewForm.sellerName} />
+            <DetailField label="Назва банку" value={viewForm.bankName} />
+            <DetailField label="IBAN (розрахунковий рахунок)" value={viewForm.iban} />
+            <DetailField label="Код ЄДРПОУ / ІПН" value={viewForm.edrpou} />
+            <DetailField label="МФО банку" value={viewForm.mfo} />
+            <DetailField label="Контактний телефон" value={viewForm.phone} />
+            <DetailField label="Контактний e-mail" value={viewForm.email} />
+            <DetailField fullWidth label="Юридична та фактична адреса" value={viewForm.address} />
+          </DetailFieldGrid>
+        </Box>
+
+        {/* Document Sheet Preview */}
+        <Box sx={{ p: panelPad, ...surfaceSx }}>
+          <Stack
+            direction={{ xs: 'column', sm: 'row' }}
+            justifyContent="space-between"
+            alignItems={{ sm: 'center' }}
+            spacing={1.5}
+          >
+            <Box>
+              <Typography variant="h6" fontWeight={700}>
+                Зразок документа: Акт приймання-передачі
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                Точне відображення форми документа, як у згенерованому PDF.
+              </Typography>
+            </Box>
+            <Button
+              variant="outlined"
+              color="primary"
+              startIcon={pdfGenerating ? <CircularProgress size={16} color="inherit" /> : <PictureAsPdfIcon />}
+              onClick={handleOpenPdfPreview}
+              disabled={pdfGenerating}
+              sx={{ textTransform: 'none', fontWeight: 600 }}
+            >
+              {pdfGenerating ? 'Генерація...' : 'Відкрити у форматі PDF'}
+            </Button>
+          </Stack>
+        </Box>
+      </Stack>
+
+      <Dialog
+        open={editing}
+        onClose={handleRequestClose}
+        fullWidth
+        fullScreen={phoneDialog}
+        maxWidth="md"
+        slotProps={{
+          paper: {
+            sx: phoneDialogPaperSx,
+          },
+        }}
+      >
+        <AppDialogTitle
+          onClose={handleRequestClose}
+          closeDisabled={saving}
+          sx={{ flexShrink: 0 }}
+        >
+          Редагувати реквізити
+        </AppDialogTitle>
+        <DialogContent sx={phoneDialogContentSx}>
+          <Box
+            component="form"
+            id={SETTINGS_EDIT_FORM_ID}
+            onSubmit={handleSaveSettings}
+            noValidate
+            sx={{ mt: 1 }}
+          >
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
+                columnGap: 2,
+                rowGap: 0,
+                alignItems: 'start',
+              }}
+            >
+              <TextField
+                label="Назва компанії / бренду"
+                value={form.companyName}
+                onChange={(e) => handleFieldChange('companyName', e.target.value)}
+                required
+                size="small"
+                sx={fieldHelperSx}
+                {...fieldErrorProps('companyName')}
+              />
+              <TextField
+                label="Продавець / Виконавець"
+                value={form.sellerName}
+                onChange={(e) => handleFieldChange('sellerName', e.target.value)}
+                required
+                size="small"
+                sx={fieldHelperSx}
+                {...fieldErrorProps('sellerName')}
+              />
+              <TextField
+                label="Назва банку"
+                value={form.bankName}
+                onChange={(e) => handleFieldChange('bankName', e.target.value)}
+                required
+                size="small"
+                sx={fieldHelperSx}
+                {...fieldErrorProps('bankName')}
+              />
+              <TextField
+                label="IBAN (розрахунковий рахунок)"
+                value={form.iban}
+                onChange={(e) => handleFieldChange('iban', e.target.value)}
+                required
+                size="small"
+                sx={fieldHelperSx}
+                {...fieldErrorProps('iban')}
+              />
+              <TextField
+                label="Код ЄДРПОУ / ІПН"
+                value={form.edrpou}
+                onChange={(e) => handleFieldChange('edrpou', digitsOnly(e.target.value))}
+                required
+                size="small"
+                inputMode="numeric"
+                inputProps={{ inputMode: 'numeric', pattern: '[0-9]*' }}
+                sx={fieldHelperSx}
+                {...fieldErrorProps('edrpou')}
+              />
+              <TextField
+                label="МФО банку"
+                value={form.mfo}
+                onChange={(e) => handleFieldChange('mfo', digitsOnly(e.target.value))}
+                required
+                size="small"
+                inputMode="numeric"
+                inputProps={{ inputMode: 'numeric', pattern: '[0-9]*' }}
+                sx={fieldHelperSx}
+                {...fieldErrorProps('mfo')}
+              />
+              <TextField
+                label="Контактний телефон"
+                value={form.phone}
+                onChange={(e) =>
+                  handleFieldChange('phone', formatContactPhoneInput(e.target.value))
+                }
+                required
+                size="small"
+                type="tel"
+                inputMode="tel"
+                sx={fieldHelperSx}
+                inputProps={{ inputMode: 'tel' }}
+                {...fieldErrorProps('phone')}
+              />
+              <TextField
+                label="Контактний e-mail"
+                value={form.email}
+                type="email"
+                onChange={(e) => handleFieldChange('email', e.target.value)}
+                required
+                size="small"
+                sx={fieldHelperSx}
+                {...fieldErrorProps('email')}
+              />
+              <TextField
+                label="Юридична та фактична адреса"
+                value={form.address}
+                onChange={(e) => handleFieldChange('address', e.target.value)}
+                required
+                size="small"
+                multiline
+                rows={2}
+                sx={{ ...fieldHelperSx, gridColumn: '1 / -1' }}
+                {...fieldErrorProps('address')}
+              />
+            </Box>
           </Box>
-        </Stack>
-      </form>
+        </DialogContent>
+        <DialogActions sx={{ px: 2, pb: 2, gap: 1, flexShrink: 0 }}>
+          <Button
+            type="button"
+            variant="text"
+            color="primary"
+            onClick={handleRequestClose}
+            disabled={saving}
+          >
+            Скасувати
+          </Button>
+          <Button
+            type="submit"
+            form={SETTINGS_EDIT_FORM_ID}
+            variant="contained"
+            color="primary"
+            disabled={saving || !canSave}
+          >
+            {saving ? 'Збереження…' : 'Зберегти'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <ConfirmDialog
+        open={discardConfirmOpen}
+        title="Скасувати зміни?"
+        message="Незбережені зміни буде втрачено."
+        confirmLabel="Скасувати зміни"
+        cancelLabel="Продовжити редагування"
+        confirmColor="warning"
+        onCancel={() => setDiscardConfirmOpen(false)}
+        onConfirm={closeEditor}
+      />
 
       <Dialog
         open={pdfPreviewOpen}
