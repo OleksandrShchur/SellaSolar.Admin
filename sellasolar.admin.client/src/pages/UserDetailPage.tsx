@@ -493,7 +493,6 @@ export default function UserDetailPage() {
           <Stack spacing={1.25}>
             {projects.map((row) => {
               const dates = projectDatesSecondary(row)
-              const secondaryParts = [row.address, row.customerName, dates].filter(Boolean)
               const canUnassign = row.status === 'Awaiting' || row.status === 'InProgress'
               return (
                 <Box
@@ -534,9 +533,11 @@ export default function UserDetailPage() {
                           <Chip size="small" variant="outlined" label={row.roleOnProject} />
                         ) : null}
                       </Stack>
-                      <Typography variant="body2" color="text.secondary" mt={0.35}>
-                        {secondaryParts.join(' · ')}
-                      </Typography>
+                      {dates ? (
+                        <Typography variant="body2" color="text.secondary" mt={0.35}>
+                          {dates}
+                        </Typography>
+                      ) : null}
                     </Box>
                     <Stack direction="row" spacing={0.5} alignItems="center" sx={{ flexShrink: 0 }}>
                       <ProjectStatusChip status={row.status} />

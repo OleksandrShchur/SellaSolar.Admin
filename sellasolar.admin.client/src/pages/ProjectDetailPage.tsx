@@ -648,6 +648,10 @@ export default function ProjectDetailPage() {
     if (tab !== 0) setCurrencySectionEditing(false)
   }, [tab])
 
+  useEffect(() => {
+    if (project?.status === 'Completed') setCurrencySectionEditing(false)
+  }, [project?.status])
+
   const goToBlockingItem = (item: ProjectReportBlockingItem) => {
     setReportBlockedOpen(false)
     if (
@@ -743,7 +747,7 @@ export default function ProjectDetailPage() {
       })
       const nextCurrency = editForm.currency || null
       const prevCurrency = (project?.currency as string | null | undefined) ?? null
-      if (nextCurrency !== prevCurrency) {
+      if (project?.status !== 'Completed' && nextCurrency !== prevCurrency) {
         updated = await projectsApi.updateCurrency(projectId, nextCurrency)
       }
       setProject(updated ?? null)
@@ -837,7 +841,10 @@ export default function ProjectDetailPage() {
     }
   }, [itemOpen, itemMode, selectedItemId])
 
+  const ratesLocked = project?.status === 'Completed'
+
   const saveProjectCurrency = async (currency: '' | InventoryCurrency) => {
+    if (ratesLocked) return
     setCurrencySaving(true)
     setError(null)
     try {
@@ -851,6 +858,7 @@ export default function ProjectDetailPage() {
   }
 
   const refreshProjectRates = async () => {
+    if (ratesLocked) return
     setRatesRefreshing(true)
     setError(null)
     try {
@@ -864,6 +872,7 @@ export default function ProjectDetailPage() {
   }
 
   const saveOwnExchangeRates = async (current: ProjectDetail) => {
+    if (ratesLocked) return false
     const codes = neededRateCurrencies(current)
     const rates: { fromCurrency: string; rate: number }[] = []
     for (const code of codes) {
@@ -893,7 +902,7 @@ export default function ProjectDetailPage() {
   }
 
   const toggleOwnExchangeRates = async (enabled: boolean) => {
-    if (!project) return
+    if (!project || ratesLocked) return
     setRatesSaving(true)
     setError(null)
     try {
@@ -915,6 +924,10 @@ export default function ProjectDetailPage() {
   }
 
   const finishCurrencyEditing = async () => {
+    if (ratesLocked) {
+      setCurrencySectionEditing(false)
+      return
+    }
     if (project?.useManualExchangeRates) {
       const saved = await saveOwnExchangeRates(project)
       if (!saved) return
@@ -1572,7 +1585,7 @@ export default function ProjectDetailPage() {
                   title={inventoryLabels.projectCurrency}
                   spacing={1}
                   action={
-                    currencySectionEditing ? (
+                    ratesLocked ? undefined : currencySectionEditing ? (
                       <Button
                         variant="contained"
                         color="primary"
@@ -1621,7 +1634,7 @@ export default function ProjectDetailPage() {
                 >
                   <Stack spacing={2}>
                     <Box>
-                      {currencySectionEditing ? (
+                      {currencySectionEditing && !ratesLocked ? (
                         <FormControl fullWidth disabled={currencySaving}>
                           <Select
                             displayEmpty
@@ -1666,7 +1679,7 @@ export default function ProjectDetailPage() {
                       )}
                     </Box>
 
-                    {currencySectionEditing && project.currency && (
+                    {currencySectionEditing && !ratesLocked && project.currency && (
                       <Stack
                         direction="row"
                         alignItems="center"
@@ -1749,7 +1762,7 @@ export default function ProjectDetailPage() {
                           )}
                         </Stack>
 
-                        {currencySectionEditing && project.useManualExchangeRates ? (
+                        {currencySectionEditing && !ratesLocked && project.useManualExchangeRates ? (
                           neededRateCurrencies(project).length === 0 ? (
                             <Typography variant="body2" sx={{ color: brandColors.textSecondary }}>
                               {inventoryLabels.noManualExchangeRates}
@@ -1881,6 +1894,7 @@ export default function ProjectDetailPage() {
                     </Box>
 
                     {currencySectionEditing &&
+                      !ratesLocked &&
                       project.currency &&
                       !project.useManualExchangeRates && (
                         <Button
@@ -2394,7 +2408,7 @@ export default function ProjectDetailPage() {
               value={editForm.endDate}
               onChange={(e) => setEditForm({ ...editForm, endDate: e.target.value })}
             />
-            <FormControl fullWidth>
+            <FormControl fullWidth disabled={project.status === 'Completed'}>
               <InputLabel id="project-edit-currency-label">{inventoryLabels.projectCurrency}</InputLabel>
               <Select
                 labelId="project-edit-currency-label"
