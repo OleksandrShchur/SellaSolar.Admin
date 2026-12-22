@@ -124,6 +124,8 @@ export interface ProjectExpense {
   notes?: string | null
   createdAt: string
   updatedAt: string
+  /** USD / UAH / EUR */
+  currency: InventoryCurrency | string
 }
 
 /** Why a material blocks akt generation. */

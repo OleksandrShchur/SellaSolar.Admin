@@ -14,15 +14,18 @@ public class ProjectService
 {
     private readonly SellaSolarAdminContext _db;
     private readonly ProjectMaterialsService _materials;
+    private readonly ProjectCurrencyService _projectCurrency;
     private readonly UserManager<ApplicationUser> _userManager;
 
     public ProjectService(
         SellaSolarAdminContext db,
         ProjectMaterialsService materials,
+        ProjectCurrencyService projectCurrency,
         UserManager<ApplicationUser> userManager)
     {
         _db = db;
         _materials = materials;
+        _projectCurrency = projectCurrency;
         _userManager = userManager;
     }
 
@@ -454,7 +457,7 @@ public class ProjectService
             ?? throw new NotFoundException($"Project {projectId} was not found.");
 
         EnsureProjectOpenForExpenseEdits(project.Status);
-        ValidateExpenseWrite(request.Category, request.Amount);
+        ValidateExpenseWrite(request.Category, request.Amount, request.Currency);
 
         var now = DateTime.UtcNow;
         var entity = new ProjectExpense
@@ -464,6 +467,7 @@ public class ProjectService
             Amount = request.Amount,
             ExpenseDate = request.ExpenseDate,
             Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim(),
+            Currency = Currencies.Normalize(request.Currency),
             CreatedAt = now,
             UpdatedAt = now
         };
@@ -471,6 +475,7 @@ public class ProjectService
         _db.ProjectExpenses.Add(entity);
         project.UpdatedAt = now;
         await _db.SaveChangesAsync(ct);
+        await TryEnsureExchangeRatesAsync(project, ct);
 
         return MapExpense(entity);
     }
@@ -487,17 +492,19 @@ public class ProjectService
             ?? throw new NotFoundException($"Expense {expenseId} was not found.");
 
         EnsureProjectOpenForExpenseEdits(entity.Project.Status);
-        ValidateExpenseWrite(request.Category, request.Amount);
+        ValidateExpenseWrite(request.Category, request.Amount, request.Currency);
 
         var now = DateTime.UtcNow;
         entity.Category = request.Category.Trim();
         entity.Amount = request.Amount;
         entity.ExpenseDate = request.ExpenseDate;
         entity.Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
+        entity.Currency = Currencies.Normalize(request.Currency);
         entity.UpdatedAt = now;
         entity.Project.UpdatedAt = now;
 
         await _db.SaveChangesAsync(ct);
+        await TryEnsureExchangeRatesAsync(entity.Project, ct);
         return MapExpense(entity);
     }
 
@@ -521,7 +528,7 @@ public class ProjectService
             throw new ValidationException("Витрати можна змінювати лише для активних проектів.");
     }
 
-    private static void ValidateExpenseWrite(string category, decimal amount)
+    private static void ValidateExpenseWrite(string category, decimal amount, string? currency)
     {
         if (string.IsNullOrWhiteSpace(category))
             throw new ValidationException("Категорія обов'язкова.");
@@ -529,6 +536,23 @@ public class ProjectService
             throw new ValidationException("Категорія не може перевищувати 200 символів.");
         if (amount <= 0)
             throw new ValidationException("Сума повинна бути більшою за нуль.");
+        if (!Currencies.IsSupported(currency))
+            throw new ValidationException("Валюта витрати: UAH, USD або EUR.");
+    }
+
+    private async Task TryEnsureExchangeRatesAsync(Project project, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(project.Currency) || project.UseManualExchangeRates)
+            return;
+
+        try
+        {
+            await _projectCurrency.EnsureExchangeRatesAsync(project.Id, forceRefresh: false, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Rates stay as-is; the expenses tab converts only when a saved rate exists.
+        }
     }
 
     private static ProjectExpenseDto MapExpense(ProjectExpense entity) =>
@@ -539,7 +563,8 @@ public class ProjectService
             entity.ExpenseDate,
             entity.Notes,
             entity.CreatedAt,
-            entity.UpdatedAt);
+            entity.UpdatedAt,
+            entity.Currency);
 
     private static void ValidateProjectWrite(
         string name,

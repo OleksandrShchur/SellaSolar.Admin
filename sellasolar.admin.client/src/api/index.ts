@@ -133,6 +133,7 @@ export const projectsApi = {
       amount: number
       expenseDate?: string | null
       notes?: string | null
+      currency: string
     },
   ) => apiSend<ProjectExpense>(`/api/projects/${id}/expenses`, 'POST', body),
   updateExpense: (
@@ -143,6 +144,7 @@ export const projectsApi = {
       amount: number
       expenseDate?: string | null
       notes?: string | null
+      currency: string
     },
   ) => apiSend<ProjectExpense>(`/api/projects/${id}/expenses/${expenseId}`, 'PUT', body),
   removeExpense: (id: number, expenseId: number) =>

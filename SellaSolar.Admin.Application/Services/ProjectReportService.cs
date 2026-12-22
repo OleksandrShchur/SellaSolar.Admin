@@ -280,6 +280,15 @@ public class ProjectReportService
                 blockingCurrency);
         }
 
+        if (project.ProjectExpenses.Any(e =>
+                string.IsNullOrWhiteSpace(e.Currency) || !Currencies.IsSupported(e.Currency)))
+        {
+            return new ProjectReportReadinessDto(
+                false,
+                "Не для всіх виконаних робіт вказано валюту. Відкрийте вкладку «Витрати» і вкажіть валюту.",
+                Array.Empty<ProjectReportBlockingItemDto>());
+        }
+
         if (project.UseManualExchangeRates && !string.IsNullOrWhiteSpace(project.Currency))
         {
             var projectCurrency = Currencies.Normalize(project.Currency);
@@ -291,7 +300,7 @@ public class ProjectReportService
             {
                 return new ProjectReportReadinessDto(
                     false,
-                    "Увімкнено свій курс. Вкажіть курс для кожної валюти матеріалів, відмінної від валюти акту.",
+                    "Увімкнено свій курс. Вкажіть курс для кожної валюти матеріалів або виконаних робіт, відмінної від валюти акту.",
                     Array.Empty<ProjectReportBlockingItemDto>());
             }
         }
@@ -311,7 +320,7 @@ public class ProjectReportService
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (needed.Any(c => !saved.Contains(c)))
             throw new ValidationException(
-                "Увімкнено свій курс. Вкажіть курс для кожної валюти матеріалів, відмінної від валюти акту.");
+                "Увімкнено свій курс. Вкажіть курс для кожної валюти матеріалів або виконаних робіт, відмінної від валюти акту.");
     }
 
     private static IReadOnlyList<ReportLine> BuildLines(Project project, string projectCurrency)
@@ -337,14 +346,16 @@ public class ProjectReportService
 
         foreach (var expense in project.ProjectExpenses.OrderBy(e => e.Id))
         {
-            // Manual expenses are treated as already denominated in the project currency.
+            var currency = Currencies.IsSupported(expense.Currency)
+                ? Currencies.Normalize(expense.Currency)
+                : projectCurrency;
             lines.Add(new ReportLine(
                 expense.Category,
                 expense.Amount,
                 1,
                 string.Empty,
                 expense.Amount,
-                projectCurrency));
+                currency));
         }
 
         return lines;

@@ -427,12 +427,14 @@ BEGIN
         Amount DECIMAL(18,2) NOT NULL,
         ExpenseDate DATETIME2 NULL,
         Notes NVARCHAR(MAX) NULL,
+        Currency NVARCHAR(10) NOT NULL,
         CreatedAt DATETIME2 NOT NULL CONSTRAINT DF_ProjectExpenses_CreatedAt DEFAULT (SYSUTCDATETIME()),
         UpdatedAt DATETIME2 NOT NULL CONSTRAINT DF_ProjectExpenses_UpdatedAt DEFAULT (SYSUTCDATETIME()),
         CONSTRAINT FK_ProjectExpenses_Projects
             FOREIGN KEY (ProjectId) REFERENCES dbo.Projects (Id) ON DELETE CASCADE,
         CONSTRAINT CK_ProjectExpenses_Amount CHECK (Amount > 0),
-        CONSTRAINT CK_ProjectExpenses_Category CHECK (LEN(LTRIM(RTRIM(Category))) > 0)
+        CONSTRAINT CK_ProjectExpenses_Category CHECK (LEN(LTRIM(RTRIM(Category))) > 0),
+        CONSTRAINT CK_ProjectExpenses_Currency CHECK (Currency IN (N'USD', N'UAH', N'EUR'))
     )
 
     CREATE INDEX IX_ProjectExpenses_ProjectId
@@ -528,5 +530,54 @@ BEGIN
     INSERT INTO dbo.AppSettings (Id, CompanyName, SellerName, BankName, Iban, Edrpou, Mfo, Phone, Address, Email, Currency, UpdatedAt)
     VALUES (1, N'SELLA SOLAR', N'ФОП Карлічук Я.В.', N'АТ «УНІВЕРСАЛ БАНК»', N'UA233220010000026000350064724', N'3695303673', N'322001', N'068 66 96 774', N'селище Товсте, вул.С.Наливайка 67', N'sella.solarix@gmail.com', N'USD', SYSUTCDATETIME())
 END
+
+IF COL_LENGTH(N'dbo.ProjectExpenses', N'Currency') IS NULL
+BEGIN
+    EXEC(N'ALTER TABLE dbo.ProjectExpenses ADD Currency NVARCHAR(10) NULL')
+END
+
+IF COL_LENGTH(N'dbo.ProjectExpenses', N'Currency') IS NOT NULL
+BEGIN
+    EXEC(N'
+    UPDATE e
+    SET Currency = COALESCE(
+        NULLIF(LTRIM(RTRIM(p.Currency)), N''''),
+        NULLIF(LTRIM(RTRIM(s.Currency)), N''''),
+        N''USD'')
+    FROM dbo.ProjectExpenses e
+    INNER JOIN dbo.Projects p ON p.Id = e.ProjectId
+    LEFT JOIN dbo.AppSettings s ON s.Id = 1
+    WHERE e.Currency IS NULL OR LTRIM(RTRIM(e.Currency)) = N''''
+    ')
+END
+
+IF COL_LENGTH(N'dbo.ProjectExpenses', N'Currency') IS NOT NULL
+   AND EXISTS (
+        SELECT 1
+        FROM sys.columns
+        WHERE object_id = OBJECT_ID(N'dbo.ProjectExpenses')
+          AND name = N'Currency'
+          AND is_nullable = 1
+   )
+BEGIN
+    EXEC(N'ALTER TABLE dbo.ProjectExpenses ALTER COLUMN Currency NVARCHAR(10) NOT NULL')
+END
+
+IF NOT EXISTS (
+    SELECT 1
+    FROM sys.check_constraints
+    WHERE name = N'CK_ProjectExpenses_Currency'
+      AND parent_object_id = OBJECT_ID(N'dbo.ProjectExpenses')
+)
+BEGIN
+    EXEC(N'
+    ALTER TABLE dbo.ProjectExpenses WITH CHECK
+    ADD CONSTRAINT CK_ProjectExpenses_Currency
+    CHECK (Currency IN (N''USD'', N''UAH'', N''EUR''))
+    ')
+END
+
+IF NOT EXISTS (SELECT 1 FROM dbo.__SchemaPatches WHERE PatchName = N'026_ProjectExpenseCurrency')
+    INSERT INTO dbo.__SchemaPatches (PatchName) VALUES (N'026_ProjectExpenseCurrency')
 
 PRINT N'FreshInstall completed. Connect the app and set Auth:SeedAdmins passwords.'

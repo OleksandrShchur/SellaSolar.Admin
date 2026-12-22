@@ -71,7 +71,7 @@ Controllers stay thin: call Application services, map exceptions to HTTP.
 | `WarehouseStockLots` | Physical stock lots per catalog item (`UnitCost`, `UnitSellPrice`, on-hand, received) |
 | `ProjectItemLotAllocations` | Manual soft-reserve of lot qty onto a project material line |
 | `ProjectPhotos` | Uploaded photo paths under `wwwroot/uploads/projects/{id}/` |
-| `ProjectExpenses` | Manual project costs (category, amount, optional date/notes); stock costs stay derived from allocations |
+| `ProjectExpenses` | Manual project costs (category, amount, currency, optional date/notes); stock costs stay derived from allocations |
 | `ProjectWorkers` | Assigns `AspNetUsers` to a project (`UserId` NVARCHAR(450)) |
 | `WarehouseItems` | Catalog inventory identity: qty summary, unit, category, low-stock |
 | `AppSettings` | Portal configuration: company/seller name, bank, IBAN, EDRPOU, MFO, phone, address, email, currency (logo is a fixed static asset, not in DB) |
@@ -121,7 +121,7 @@ Soft-reserve model with **manual lot allocation** for project costing.
 - `WarehouseItems.Price` is optional last-purchase price (updated on receive); **never shown on the warehouse list grid**. Lot prices appear only on warehouse **detail**.
 - Receive stock: `POST /api/warehouse-items/{id}/receive` creates a lot (`UnitCost` + required `UnitSellPrice`) and increases `QuantityInStock`.
 - Update lot sell price: `PUT /api/warehouse-items/{id}/lots/{lotId}` with `{ unitSellPrice }` (refreshes `SellFromStock` on affected project lines).
-- Nакладна PDF bills **sell** prices only; project Expenses tab shows cost, sell, and **margin** (= sell − cost) for materials.
+- Nакладна PDF bills **sell** prices only; project Expenses tab shows cost, sell, and **margin** (= sell − cost) for materials. Manual expenses store their own currency and convert with project rates on the Akt.
 
 When assigning catalog materials (`POST /api/projects/{id}/items`):
 
@@ -267,7 +267,7 @@ sellasolar.admin.client/src/
 ### Notable screens
 
 - **Проекти** — list + detail tabs: info / materials / expenses / workers / photos
-- **Проект → витрати** — read-only stock costs from allocations + CRUD manual expenses (locked when Completed); totals: materials / manual / grand
+- **Проект → витрати** — two grids (materials + work). Prices stay in original currency, with no conversion. Each table ends with one **Разом** row per currency, summing only priced rows in that currency. Pending materials stay as rows with `—` prices. Manual expenses require a currency. Locked when Completed.
 - **Склад** — CRUD, lots / receive on detail, low-stock filter, «Потрібно замовити» (open-project demand + non-catalog); **no price on list**
 - **Співробітники** — unified users (replaces old separate Workers page); phone login; role + optional worker type
 - **Мої завдання** — worker’s assigned projects
@@ -302,8 +302,13 @@ Legacy note: `WorkersPage.tsx` may still exist on disk but is **not** routed; us
 | `019_UnitSellPriceNotBelowUnitCost.sql` | Check constraint: UnitSellPrice >= UnitCost |
 | `020_AppSettings.sql` | AppSettings table for currency and invoice seller/payment info (initially included LogoUrl) |
 | `021_DropAppSettingsLogoUrl.sql` | Drop `AppSettings.LogoUrl` — logo is a fixed static asset |
+| `022_WarehouseItemCurrency.sql` | Per warehouse-item currency |
+| `023_ProjectCurrencyAndExchangeRates.sql` | Project reporting currency + Goverla rates |
+| `024_ManualProjectExchangeRates.sql` | Manual project exchange rates |
+| `025_ManualExchangeRateSnapshot.sql` | Snapshot of last own rates |
+| `026_ProjectExpenseCurrency.sql` | Per manual expense currency |
 
-Next new script should be `022_...`.
+Next new script should be `027_...`.
 
 After schema changes, re-scaffold only domain tables (see root `README.md` for the exact `dotnet ef dbcontext scaffold` command). Include `WarehouseStockLots`, `ProjectItemLotAllocations`, `ProjectExpenses`, `ProjectItems.CostFromStock`, and `AppSettings`.
 

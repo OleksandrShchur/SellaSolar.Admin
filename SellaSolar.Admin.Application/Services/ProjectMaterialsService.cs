@@ -480,7 +480,7 @@ public class ProjectMaterialsService
         project.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync(ct);
 
-        // Single lot → auto-allocate; 2+ lots → admin chooses via «Розподілити партії».
+        // Single lot → auto-allocate; 2+ lots → admin chooses via the material edit dialog.
         await TryAutoAllocateSingleLotAsync(entity, ct);
         var fromStock = entity.ProjectItemLotAllocations.Sum(a => a.Quantity);
         ApplyDerivedStockFields(entity, fromStock, maxFromStock);

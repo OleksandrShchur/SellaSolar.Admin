@@ -24,6 +24,10 @@ public partial class ProjectExpense
 
     public string? Notes { get; set; }
 
+    /// <summary>Expense currency: USD, UAH, or EUR.</summary>
+    [StringLength(10)]
+    public string Currency { get; set; } = null!;
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime UpdatedAt { get; set; }

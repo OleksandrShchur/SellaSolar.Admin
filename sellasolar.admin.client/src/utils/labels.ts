@@ -245,7 +245,7 @@ export const getContactPhoneValidationError = (value: string): string | null => 
 export const contactPhoneHelperText = (value: string): string =>
   getContactPhoneValidationError(value) ?? CONTACT_PHONE_HINT
 
-/** Formats UA mobile as `0XX XXX XX XX` (digits only in storage). */
+/** Formats UA mobile as `0XX XXX XX XX`, or `380 XX XXX XX XX` when the stored value uses country code. */
 export const formatPhone = (value?: string | null) => {
   if (!value) return '—'
   const digits = digitsOnly(value)
@@ -253,7 +253,8 @@ export const formatPhone = (value?: string | null) => {
   if (local.length === 10 && local.startsWith('0')) {
     return formatPhoneInput(local)
   }
-  return value
+  const formatted = formatContactPhoneInput(value)
+  return formatted || value
 }
 
 /** `tel:+380…` href for click-to-call, or null if empty. */
@@ -330,7 +331,6 @@ export const inventoryLabels = {
   purchaseRequestsCollapse: 'Сховати запити на закупівлю',
   openOnWarehouse: 'Відкрити на складі',
   openProject: 'Відкрити проект',
-  allocateShort: 'Розподілити',
   needsPurchase: 'Потрібно закупіти',
   needsAllocation: 'Потрібно розподілити',
   needsOrder: 'Потрібно замовити',
@@ -370,9 +370,12 @@ export const inventoryLabels = {
     'Ціни не будуть конвертовані автоматично — зміниться лише позначення валюти. Переконайтеся, що суми відповідають новій валюті.',
   sellPriceBelowCost: 'Ціна продажу не може бути нижчою за закупівельну.',
   freeOnLot: 'Вільно в партії',
-  allocateLots: 'Розподілити партії',
   costFromStock: 'Собівартість зі складу',
   sellFromStock: 'Продаж зі складу',
+  expenseCurrencyRequired: 'Оберіть валюту витрати',
+  materialsEmpty: 'Матеріали ще не додано',
+  workEmpty: 'Виконаних робіт ще немає',
+  allocated: 'Розподілено',
   /** Shorter labels when qty is already fully assigned from stock. */
   cost: 'Собівартість',
   sell: 'Продаж',
@@ -384,8 +387,6 @@ export const inventoryLabels = {
   receiveHint:
     'Додавання на склад створює нову партію із закупівельною ціною та ціною продажу.',
   noLots: 'Партій ще немає. Додайте першу поставку.',
-  editQtyBlockedHint:
-    'Щоб зменшити потрібну кількість нижче розподілу — спочатку зменшіть розподіл партій.',
   cannotCompleteIncompleteAllocations:
     'Неможливо завершити: розподіліть усі матеріали зі складу по партіях.',
   generateReport: 'Згенерувати акт',
