@@ -531,9 +531,9 @@ public class ProjectService
     private static void ValidateExpenseWrite(string category, decimal amount, string? currency)
     {
         if (string.IsNullOrWhiteSpace(category))
-            throw new ValidationException("Категорія обов'язкова.");
+            throw new ValidationException("Назва обов'язкова.");
         if (category.Trim().Length > 200)
-            throw new ValidationException("Категорія не може перевищувати 200 символів.");
+            throw new ValidationException("Назва не може перевищувати 200 символів.");
         if (amount <= 0)
             throw new ValidationException("Сума повинна бути більшою за нуль.");
         if (!Currencies.IsSupported(currency))
