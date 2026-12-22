@@ -37,7 +37,6 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import DownloadIcon from '@mui/icons-material/Download'
 import IosShareIcon from '@mui/icons-material/IosShare'
 import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined'
-import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined'
 import UndoOutlinedIcon from '@mui/icons-material/UndoOutlined'
 import PlayArrowOutlinedIcon from '@mui/icons-material/PlayArrowOutlined'
 import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined'
@@ -420,11 +419,9 @@ export default function ProjectDetailPage() {
   const [pendingStatus, setPendingStatus] = useState<ProjectStatus | null>(null)
   const [confirmingStatus, setConfirmingStatus] = useState(false)
 
-  const [allocOpen, setAllocOpen] = useState(false)
   const [allocItem, setAllocItem] = useState<ProjectItem | null>(null)
   const [allocLots, setAllocLots] = useState<WarehouseStockLot[]>([])
   const [allocQtyByLot, setAllocQtyByLot] = useState<Record<number, string>>({})
-  const [allocSaving, setAllocSaving] = useState(false)
   const [allocError, setAllocError] = useState<string | null>(null)
 
   const [workerOpen, setWorkerOpen] = useState(false)
@@ -524,9 +521,9 @@ export default function ProjectDetailPage() {
       project?.status !== 'Completed'
     ) {
       const { toOrder, unallocated } = materialCoverage(projectItem)
-      // Open lot allocation when stock can cover the gap; otherwise stay on materials.
+      // Open the material edit dialog when stock can cover the gap; otherwise stay on materials.
       if (unallocated > 0 && toOrder <= 0) {
-        void openAllocations(projectItem)
+        void openEditItem(projectItem)
       }
     }
   }
@@ -751,84 +748,118 @@ export default function ProjectDetailPage() {
     }
   }
 
-  const openEditItem = (itemId: number, currentNeeded: number) => {
-    setEditingItemId(itemId)
-    setEditQuantityNeeded(String(currentNeeded))
+  const canAllocateLots = (item: ProjectItem) =>
+    !item.isNonCatalog && item.warehouseItemId != null
+
+  const closeEditItem = () => {
+    if (editItemSaving) return
+    setEditItemOpen(false)
+    setAllocError(null)
+    setAllocItem(null)
+    setEditingItemId(null)
+  }
+
+  const openEditItem = async (item: ProjectItem) => {
+    setError(null)
+    setAllocError(null)
+    setEditingItemId(item.id)
+    setEditQuantityNeeded(String(item.quantityNeeded))
+    setAllocItem(item)
+
+    if (canAllocateLots(item) && item.warehouseItemId != null) {
+      try {
+        const lots = (await warehouseApi.lots(item.warehouseItemId)).filter((lot) => {
+          const existingQty =
+            item.allocations?.find((a) => a.lotId === lot.lotId)?.quantity ?? 0
+          // Empty lots stay in warehouse history, but hide them here unless this line already uses them.
+          return lot.quantityOnHand > 0 || existingQty > 0
+        })
+        setAllocLots(lots)
+        const initial: Record<number, string> = {}
+        for (const lot of lots) {
+          const existing = item.allocations?.find((a) => a.lotId === lot.lotId)
+          initial[lot.lotId] = existing ? String(existing.quantity) : ''
+        }
+        setAllocQtyByLot(initial)
+      } catch (err) {
+        setAllocItem(null)
+        setEditingItemId(null)
+        setError(err instanceof Error ? err.message : 'Не вдалося завантажити партії')
+        return
+      }
+    } else {
+      setAllocLots([])
+      setAllocQtyByLot({})
+    }
+
     setEditItemOpen(true)
   }
 
-  const openAllocations = async (item: ProjectItem) => {
-    if (!item.warehouseItemId) return
-    setError(null)
-    setAllocError(null)
-    try {
-      const lots = (await warehouseApi.lots(item.warehouseItemId)).filter((lot) => {
-        const existingQty =
-          item.allocations?.find((a) => a.lotId === lot.lotId)?.quantity ?? 0
-        // Empty lots stay in warehouse history, but hide them here unless this line already uses them.
-        return lot.quantityOnHand > 0 || existingQty > 0
-      })
-      setAllocItem(item)
-      setAllocLots(lots)
-      const initial: Record<number, string> = {}
-      for (const lot of lots) {
-        const existing = item.allocations?.find((a) => a.lotId === lot.lotId)
-        initial[lot.lotId] = existing ? String(existing.quantity) : ''
-      }
-      setAllocQtyByLot(initial)
-      setAllocOpen(true)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не вдалося завантажити партії')
-    }
-  }
-
-  const saveAllocations = async () => {
-    if (!allocItem) return
-    const allocations = Object.entries(allocQtyByLot)
+  const collectDraftAllocations = () =>
+    Object.entries(allocQtyByLot)
       .map(([lotId, qty]) => ({
         warehouseStockLotId: Number(lotId),
         quantity: Number(qty),
       }))
       .filter((a) => Number.isFinite(a.quantity) && a.quantity > 0)
 
-    const total = allocations.reduce((sum, a) => sum + a.quantity, 0)
-    if (total > allocItem.quantityNeeded) {
-      setAllocError(
-        `Сума розподілу (${formatNumber(total)}) перевищує потрібну кількість (${formatNumber(allocItem.quantityNeeded)}).`,
-      )
+  const saveEditItem = async () => {
+    if (!allocItem || editingItemId == null) return
+    const qty = Number(editQuantityNeeded)
+    if (!Number.isFinite(qty) || qty <= 0) {
+      setAllocError('Кількість повинна бути більшою за нуль')
       return
     }
 
-    setAllocSaving(true)
+    const catalog = canAllocateLots(allocItem)
+    const allocations = catalog ? collectDraftAllocations() : []
+
+    if (catalog) {
+      for (const lot of allocLots) {
+        const current = Number(allocQtyByLot[lot.lotId] || 0) || 0
+        const maxForLot =
+          lot.quantityFree +
+          (allocItem.allocations?.find((a) => a.lotId === lot.lotId)?.quantity ?? 0)
+        if (current > maxForLot) {
+          setAllocError(
+            `Недостатньо вільного залишку в партії від ${formatDateTime(lot.receivedAt)}: доступно ${formatNumber(maxForLot)}.`,
+          )
+          return
+        }
+      }
+
+      const total = allocations.reduce((sum, a) => sum + a.quantity, 0)
+      if (total > qty) {
+        setAllocError(
+          `Сума розподілу (${formatNumber(total)}) перевищує потрібну кількість (${formatNumber(qty)}).`,
+        )
+        return
+      }
+    }
+
+    setEditItemSaving(true)
     setAllocError(null)
     try {
-      await projectsApi.setItemAllocations(projectId, allocItem.id, allocations)
-      setAllocOpen(false)
+      if (!catalog) {
+        await projectsApi.updateItem(projectId, allocItem.id, qty)
+      } else if (qty < allocItem.quantityNeeded) {
+        // Allocations must shrink before needed qty can drop below the previously saved total.
+        await projectsApi.setItemAllocations(projectId, allocItem.id, allocations)
+        await projectsApi.updateItem(projectId, allocItem.id, qty)
+      } else {
+        // Needed qty must rise before allocations can exceed the previously saved total.
+        if (qty !== allocItem.quantityNeeded) {
+          await projectsApi.updateItem(projectId, allocItem.id, qty)
+        }
+        await projectsApi.setItemAllocations(projectId, allocItem.id, allocations)
+      }
+      setEditItemOpen(false)
+      setEditingItemId(null)
       setAllocItem(null)
       await load()
     } catch (err) {
-      setAllocError(err instanceof Error ? err.message : 'Не вдалося зберегти розподіл')
-    } finally {
-      setAllocSaving(false)
-    }
-  }
-
-  const saveEditItem = async () => {
-    if (editingItemId == null) return
-    const qty = Number(editQuantityNeeded)
-    if (!Number.isFinite(qty) || qty <= 0) {
-      setError('Кількість повинна бути більшою за нуль')
-      return
-    }
-    setEditItemSaving(true)
-    setError(null)
-    try {
-      await projectsApi.updateItem(projectId, editingItemId, qty)
-      setEditItemOpen(false)
-      setEditingItemId(null)
+      setAllocError(err instanceof Error ? err.message : 'Не вдалося зберегти матеріал')
       await load()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не вдалося оновити кількість')
     } finally {
       setEditItemSaving(false)
     }
@@ -1716,23 +1747,12 @@ export default function ProjectDetailPage() {
                 const showPurchaseHint = toOrder > 0
                 const showAllocHint = !item.isNonCatalog && unallocated > 0
                 const canManage = project.status !== 'Completed'
-                const showAllocateBtn = canManage && !item.isNonCatalog && isSmUp
                 const materialMenuItems: RowActionItem[] = [
-                  ...(!item.isNonCatalog && !isSmUp
-                    ? [
-                        {
-                          key: 'allocate',
-                          label: inventoryLabels.allocateLots,
-                          icon: <Inventory2OutlinedIcon fontSize="small" />,
-                          onClick: () => void openAllocations(item),
-                        } satisfies RowActionItem,
-                      ]
-                    : []),
                   {
                     key: 'edit',
-                    label: 'Редагувати кількість',
+                    label: 'Редагувати',
                     icon: <EditOutlinedIcon fontSize="small" />,
-                    onClick: () => openEditItem(item.id, item.quantityNeeded),
+                    onClick: () => void openEditItem(item),
                   },
                   { kind: 'divider', key: 'del-div' },
                   {
@@ -1828,20 +1848,7 @@ export default function ProjectDetailPage() {
                         </Stack>
                       )}
                     </Box>
-                    {canManage && (
-                      <Stack direction="row" spacing={0.5} alignItems="center" sx={{ flexShrink: 0 }}>
-                        {showAllocateBtn && (
-                          <Button
-                            size="small"
-                            variant="outlined"
-                            onClick={() => void openAllocations(item)}
-                          >
-                            {inventoryLabels.allocateShort}
-                          </Button>
-                        )}
-                        <RowActionsMenu items={materialMenuItems} />
-                      </Stack>
-                    )}
+                    {canManage && <RowActionsMenu items={materialMenuItems} />}
                   </Stack>
                 </Box>
                 )
@@ -2272,7 +2279,7 @@ export default function ProjectDetailPage() {
             />
             <Typography variant="body2" color="text.secondary">
               {itemMode === 'catalog'
-                ? 'Після додавання розподіліть партії вручну («Розподілити партії»). Без розподілу весь обсяг буде «Потрібно закупіти». Списання зі складу — лише після завершення проекту.'
+                ? 'Після додавання відкрийте «Редагувати» у меню рядка і розподіліть партії. Без розподілу весь обсяг буде «Потрібно закупіти». Списання зі складу — лише після завершення проекту.'
                 : 'Новий матеріал з’явиться в каталозі складу з кількістю 0 (якщо ще немає з такою назвою), буде позначено як «Потрібно закупіти» і стане доступним для інших проектів у списку «Зі складу».'}
             </Typography>
           </Stack>
@@ -2301,53 +2308,12 @@ export default function ProjectDetailPage() {
 
       <Dialog
         open={editItemOpen}
-        onClose={() => !editItemSaving && setEditItemOpen(false)}
+        onClose={closeEditItem}
         fullWidth
-        maxWidth="xs"
-      >
-        <DialogTitle>Змінити кількість</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} mt={1}>
-            <TextField
-              label="Потрібна кількість"
-              type="number"
-              fullWidth
-              value={editQuantityNeeded}
-              onChange={(e) => setEditQuantityNeeded(e.target.value)}
-              inputProps={{ min: 0.01, step: 'any' }}
-            />
-            <Typography variant="body2" color="text.secondary">
-              {inventoryLabels.editQtyBlockedHint} Нестача позначається як «Потрібно закупіти».
-            </Typography>
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button variant="text" onClick={() => setEditItemOpen(false)} disabled={editItemSaving}>
-            Скасувати
-          </Button>
-          <Button
-            variant="contained"
-            color="primary"
-            onClick={() => void saveEditItem()}
-            disabled={editItemSaving || !editQuantityNeeded || Number(editQuantityNeeded) <= 0}
-          >
-            Зберегти
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      <Dialog
-        open={allocOpen}
-        onClose={() => {
-          if (allocSaving) return
-          setAllocOpen(false)
-          setAllocError(null)
-        }}
-        fullWidth
-        maxWidth="sm"
+        maxWidth={allocItem && canAllocateLots(allocItem) ? 'sm' : 'xs'}
       >
         <DialogTitle>
-          {inventoryLabels.allocateLots}
+          Редагувати
           {allocItem ? ` — ${allocItem.name}` : ''}
         </DialogTitle>
         <DialogContent>
@@ -2357,115 +2323,126 @@ export default function ProjectDetailPage() {
                 {allocError}
               </Alert>
             )}
-            <Typography variant="body2" color="text.secondary">
-              {inventoryLabels.allocationHint}
-            </Typography>
-            {allocItem && (
-              <Typography variant="body2" fontWeight={600}>
-                {inventoryLabels.needed}: {formatNumber(allocItem.quantityNeeded)} {allocItem.unit}
+            <TextField
+              label="Потрібна кількість"
+              type="number"
+              fullWidth
+              value={editQuantityNeeded}
+              onChange={(e) => {
+                setAllocError(null)
+                setEditQuantityNeeded(e.target.value)
+              }}
+              inputProps={{ min: 0.01, step: 'any' }}
+            />
+            {allocItem && canAllocateLots(allocItem) ? (
+              <>
+                <Typography variant="body2" color="text.secondary">
+                  {inventoryLabels.allocationHint} Нестача позначається як «Потрібно закупіти».
+                </Typography>
+                {allocLots.length === 0 && (
+                  <Alert severity="info">
+                    {inventoryLabels.noLots}{' '}
+                    {allocItem.warehouseItemId && (
+                      <RouterLink to={`/warehouse/${allocItem.warehouseItemId}`}>
+                        Відкрити склад
+                      </RouterLink>
+                    )}
+                  </Alert>
+                )}
+                {allocLots.map((lot) => {
+                  const current = Number(allocQtyByLot[lot.lotId] || 0) || 0
+                  const maxForLot =
+                    lot.quantityFree +
+                    (allocItem.allocations?.find((a) => a.lotId === lot.lotId)?.quantity ?? 0)
+                  return (
+                    <Box
+                      key={lot.lotId}
+                      sx={{
+                        p: nestedCardPad,
+                        borderRadius: 2,
+                        border: '1px solid',
+                        borderColor: 'divider',
+                      }}
+                    >
+                      <Stack
+                        direction={{ xs: 'column', sm: 'row' }}
+                        spacing={1.5}
+                        alignItems={{ sm: 'center' }}
+                      >
+                        <Box flex={1}>
+                          <Typography fontWeight={600}>
+                            {formatDateTime(lot.receivedAt)} · {inventoryLabels.unitCost}:{' '}
+                            {formatNumber(lot.unitCost)}
+                            {' · '}
+                            {inventoryLabels.unitSellPrice}:{' '}
+                            {lot.unitSellPrice != null ? formatNumber(lot.unitSellPrice) : '—'}
+                          </Typography>
+                          <Typography variant="body2" color="text.secondary">
+                            {inventoryLabels.onHand}: {formatNumber(lot.quantityOnHand)} ·{' '}
+                            {inventoryLabels.freeOnLot}: {formatNumber(maxForLot)}
+                            {lot.supplier ? ` · ${lot.supplier}` : ''}
+                          </Typography>
+                        </Box>
+                        <TextField
+                          label="Кількість"
+                          type="number"
+                          size="small"
+                          sx={{ width: { xs: '100%', sm: 140 } }}
+                          value={allocQtyByLot[lot.lotId] ?? ''}
+                          onChange={(e) => {
+                            setAllocError(null)
+                            setAllocQtyByLot({ ...allocQtyByLot, [lot.lotId]: e.target.value })
+                          }}
+                          inputProps={{ min: 0, max: maxForLot, step: 'any' }}
+                          helperText={
+                            current > maxForLot
+                              ? `Макс. ${formatNumber(maxForLot)}`
+                              : undefined
+                          }
+                          error={current > maxForLot}
+                        />
+                      </Stack>
+                    </Box>
+                  )
+                })}
+                {(() => {
+                  const allocatedTotal = Object.values(allocQtyByLot).reduce(
+                    (sum, v) => sum + (Number(v) || 0),
+                    0,
+                  )
+                  const needed = Number(editQuantityNeeded)
+                  const neededForCompare = Number.isFinite(needed) && needed > 0 ? needed : allocItem.quantityNeeded
+                  const over = allocatedTotal > neededForCompare
+                  return (
+                    <Typography
+                      variant="body2"
+                      color={over ? 'error' : undefined}
+                      fontWeight={over ? 700 : undefined}
+                    >
+                      Розподілено: {formatNumber(allocatedTotal)} /{' '}
+                      {formatNumber(neededForCompare)}
+                    </Typography>
+                  )
+                })()}
+              </>
+            ) : (
+              <Typography variant="body2" color="text.secondary">
+                Нестача позначається як «Потрібно закупіти».
               </Typography>
             )}
-            {allocLots.length === 0 && (
-              <Alert severity="info">
-                {inventoryLabels.noLots}{' '}
-                {allocItem?.warehouseItemId && (
-                  <RouterLink to={`/warehouse/${allocItem.warehouseItemId}`}>
-                    Відкрити склад
-                  </RouterLink>
-                )}
-              </Alert>
-            )}
-            {allocLots.map((lot) => {
-              const current = Number(allocQtyByLot[lot.lotId] || 0) || 0
-              const maxForLot = lot.quantityFree + (allocItem?.allocations?.find((a) => a.lotId === lot.lotId)?.quantity ?? 0)
-              return (
-                <Box
-                  key={lot.lotId}
-                  sx={{
-                    p: nestedCardPad,
-                    borderRadius: 2,
-                    border: '1px solid',
-                    borderColor: 'divider',
-                  }}
-                >
-                  <Stack
-                    direction={{ xs: 'column', sm: 'row' }}
-                    spacing={1.5}
-                    alignItems={{ sm: 'center' }}
-                  >
-                    <Box flex={1}>
-                      <Typography fontWeight={600}>
-                        {formatDateTime(lot.receivedAt)} · {inventoryLabels.unitCost}:{' '}
-                        {formatNumber(lot.unitCost)}
-                        {' · '}
-                        {inventoryLabels.unitSellPrice}:{' '}
-                        {lot.unitSellPrice != null ? formatNumber(lot.unitSellPrice) : '—'}
-                      </Typography>
-                      <Typography variant="body2" color="text.secondary">
-                        {inventoryLabels.onHand}: {formatNumber(lot.quantityOnHand)} ·{' '}
-                        {inventoryLabels.freeOnLot}: {formatNumber(maxForLot)}
-                        {lot.supplier ? ` · ${lot.supplier}` : ''}
-                      </Typography>
-                    </Box>
-                    <TextField
-                      label="Кількість"
-                      type="number"
-                      size="small"
-                      sx={{ width: { xs: '100%', sm: 140 } }}
-                      value={allocQtyByLot[lot.lotId] ?? ''}
-                      onChange={(e) => {
-                        setAllocError(null)
-                        setAllocQtyByLot({ ...allocQtyByLot, [lot.lotId]: e.target.value })
-                      }}
-                      inputProps={{ min: 0, max: maxForLot, step: 'any' }}
-                      helperText={
-                        current > maxForLot
-                          ? `Макс. ${formatNumber(maxForLot)}`
-                          : undefined
-                      }
-                      error={current > maxForLot}
-                    />
-                  </Stack>
-                </Box>
-              )
-            })}
-            {allocItem && (() => {
-              const allocatedTotal = Object.values(allocQtyByLot).reduce(
-                (sum, v) => sum + (Number(v) || 0),
-                0,
-              )
-              const over = allocatedTotal > allocItem.quantityNeeded
-              return (
-                <Typography
-                  variant="body2"
-                  color={over ? 'error' : undefined}
-                  fontWeight={over ? 700 : undefined}
-                >
-                  Розподілено: {formatNumber(allocatedTotal)} /{' '}
-                  {formatNumber(allocItem.quantityNeeded)}
-                </Typography>
-              )
-            })()}
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button
-            variant="text"
-            onClick={() => {
-              setAllocOpen(false)
-              setAllocError(null)
-            }}
-            disabled={allocSaving}
-          >
+          <Button variant="text" onClick={closeEditItem} disabled={editItemSaving}>
             Скасувати
           </Button>
           <Button
             variant="contained"
             color="primary"
-            onClick={() => void saveAllocations()}
-            disabled={allocSaving}
+            onClick={() => void saveEditItem()}
+            disabled={editItemSaving || !editQuantityNeeded || Number(editQuantityNeeded) <= 0}
           >
-            Зберегти розподіл
+            Зберегти
           </Button>
         </DialogActions>
       </Dialog>

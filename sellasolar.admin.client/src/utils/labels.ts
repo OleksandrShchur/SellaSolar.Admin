@@ -330,7 +330,6 @@ export const inventoryLabels = {
   purchaseRequestsCollapse: 'Сховати запити на закупівлю',
   openOnWarehouse: 'Відкрити на складі',
   openProject: 'Відкрити проект',
-  allocateShort: 'Розподілити',
   needsPurchase: 'Потрібно закупіти',
   needsAllocation: 'Потрібно розподілити',
   needsOrder: 'Потрібно замовити',
@@ -370,7 +369,6 @@ export const inventoryLabels = {
     'Ціни не будуть конвертовані автоматично — зміниться лише позначення валюти. Переконайтеся, що суми відповідають новій валюті.',
   sellPriceBelowCost: 'Ціна продажу не може бути нижчою за закупівельну.',
   freeOnLot: 'Вільно в партії',
-  allocateLots: 'Розподілити партії',
   costFromStock: 'Собівартість зі складу',
   sellFromStock: 'Продаж зі складу',
   expenseCurrencyRequired: 'Оберіть валюту витрати',
@@ -388,8 +386,6 @@ export const inventoryLabels = {
   receiveHint:
     'Додавання на склад створює нову партію із закупівельною ціною та ціною продажу.',
   noLots: 'Партій ще немає. Додайте першу поставку.',
-  editQtyBlockedHint:
-    'Щоб зменшити потрібну кількість нижче розподілу — спочатку зменшіть розподіл партій.',
   cannotCompleteIncompleteAllocations:
     'Неможливо завершити: розподіліть усі матеріали зі складу по партіях.',
   generateReport: 'Згенерувати акт',
