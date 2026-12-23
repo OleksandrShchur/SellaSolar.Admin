@@ -439,9 +439,9 @@ export default function WarehouseDetailPage() {
               {visibleSerialUnits.map((unit, index) => (
                 <Stack
                   key={unit.id}
-                  direction={{ xs: 'column', sm: 'row' }}
+                  direction="row"
                   spacing={1}
-                  alignItems={{ sm: 'center' }}
+                  alignItems="center"
                   justifyContent="space-between"
                   sx={{
                     pb: 1,
@@ -449,7 +449,7 @@ export default function WarehouseDetailPage() {
                     borderColor: 'divider',
                   }}
                 >
-                  <Box>
+                  <Box sx={{ minWidth: 0, flex: 1 }}>
                     <Typography fontWeight={700}>
                       {unit.serialNumber?.trim() ? unit.serialNumber : `Одиниця ${serialPageStart + index + 1} · серійний не вказано`}
                     </Typography>
@@ -459,14 +459,16 @@ export default function WarehouseDetailPage() {
                         : 'На складі'}
                     </Typography>
                   </Box>
-                  <Button
-                    size="small"
-                    onClick={() =>
-                      setUnitEdit({ id: unit.id, serialNumber: unit.serialNumber ?? '' })
-                    }
-                  >
-                    {unit.serialNumber ? 'Змінити' : 'Вказати'}
-                  </Button>
+                  <RowActionsMenu
+                    items={[
+                      {
+                        key: 'edit-serial',
+                        label: unit.serialNumber ? 'Змінити' : 'Вказати',
+                        onClick: () =>
+                          setUnitEdit({ id: unit.id, serialNumber: unit.serialNumber ?? '' }),
+                      },
+                    ]}
+                  />
                 </Stack>
               ))}
             </Stack>

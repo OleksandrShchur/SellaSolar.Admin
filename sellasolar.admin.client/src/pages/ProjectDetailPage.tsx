@@ -3348,7 +3348,8 @@ export default function ProjectDetailPage() {
           sx: {
             display: 'flex',
             flexDirection: 'column',
-            ...(isMobile ? { height: '100%' } : null),
+            height: isMobile ? '100%' : '88dvh',
+            maxHeight: isMobile ? '100%' : '90dvh',
             overflow: 'hidden',
           },
         }}
@@ -3379,8 +3380,9 @@ export default function ProjectDetailPage() {
                 title={inventoryLabels.generateReportPreview}
                 errorMessage={inventoryLabels.generateReportPreviewError}
                 loadingLabel={inventoryLabels.generateReportPreviewLoading}
-                minHeight={isMobile ? 280 : 640}
-                fill={isMobile}
+                minHeight={280}
+                fill
+                showScrollbar
               />
             </Suspense>
           ) : null}
