@@ -139,6 +139,17 @@ export interface ProjectExpense {
   currency: InventoryCurrency | string
 }
 
+export interface ProjectPayment {
+  id: number
+  amount: number
+  paymentDate?: string | null
+  notes?: string | null
+  createdAt: string
+  updatedAt: string
+  /** USD / UAH / EUR */
+  currency: InventoryCurrency | string
+}
+
 /** Why a material blocks akt generation. */
 export type ProjectReportBlockingReason = 'allocation' | 'sellPrice' | 'currency'
 
@@ -177,6 +188,7 @@ export interface ProjectDetail {
   workers: ProjectWorker[]
   photos: ProjectPhoto[]
   expenses: ProjectExpense[]
+  payments: ProjectPayment[]
 }
 
 export interface WarehouseItemList {

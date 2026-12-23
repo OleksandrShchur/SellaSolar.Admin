@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
@@ -56,6 +56,9 @@ public partial class Project
 
     [InverseProperty("Project")]
     public virtual ICollection<ProjectExpense> ProjectExpenses { get; set; } = new List<ProjectExpense>();
+
+    [InverseProperty("Project")]
+    public virtual ICollection<ProjectPayment> ProjectPayments { get; set; } = new List<ProjectPayment>();
 
     [InverseProperty("Project")]
     public virtual ICollection<ProjectItem> ProjectItems { get; set; } = new List<ProjectItem>();

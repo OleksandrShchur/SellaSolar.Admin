@@ -124,7 +124,8 @@ public record ProjectDetailDto(
     IReadOnlyList<ProjectItemDto> Items,
     IReadOnlyList<ProjectWorkerDto> Workers,
     IReadOnlyList<ProjectPhotoDto> Photos,
-    IReadOnlyList<ProjectExpenseDto> Expenses);
+    IReadOnlyList<ProjectExpenseDto> Expenses,
+    IReadOnlyList<ProjectPaymentDto> Payments);
 
 public record CreateProjectRequest(
     string Name,
@@ -190,6 +191,27 @@ public record UpdateProjectExpenseRequest(
     string Category,
     decimal Amount,
     DateTime? ExpenseDate,
+    string? Notes,
+    string Currency);
+
+public record ProjectPaymentDto(
+    int Id,
+    decimal Amount,
+    DateTime? PaymentDate,
+    string? Notes,
+    DateTime CreatedAt,
+    DateTime UpdatedAt,
+    string Currency);
+
+public record CreateProjectPaymentRequest(
+    decimal Amount,
+    DateTime? PaymentDate,
+    string? Notes,
+    string Currency);
+
+public record UpdateProjectPaymentRequest(
+    decimal Amount,
+    DateTime? PaymentDate,
     string? Notes,
     string Currency);
 

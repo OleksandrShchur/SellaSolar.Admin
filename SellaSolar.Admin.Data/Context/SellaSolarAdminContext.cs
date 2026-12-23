@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
 using SellaSolar.Admin.Data.Entities;
@@ -19,6 +19,8 @@ public partial class SellaSolarAdminContext : DbContext
     public virtual DbSet<ProjectCustomDatum> ProjectCustomData { get; set; }
 
     public virtual DbSet<ProjectExpense> ProjectExpenses { get; set; }
+
+    public virtual DbSet<ProjectPayment> ProjectPayments { get; set; }
 
     public virtual DbSet<ProjectExchangeRate> ProjectExchangeRates { get; set; }
 
@@ -84,6 +86,17 @@ public partial class SellaSolarAdminContext : DbContext
             entity.Property(e => e.Currency).HasMaxLength(10);
 
             entity.HasOne(d => d.Project).WithMany(p => p.ProjectExpenses).HasConstraintName("FK_ProjectExpenses_Projects");
+        });
+
+        modelBuilder.Entity<ProjectPayment>(entity =>
+        {
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_ProjectPayments_CreatedAt");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_ProjectPayments_UpdatedAt");
+            entity.Property(e => e.Currency).HasMaxLength(10);
+
+            entity.HasOne(d => d.Project).WithMany(p => p.ProjectPayments)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_ProjectPayments_Projects");
         });
 
         modelBuilder.Entity<ProjectItem>(entity =>

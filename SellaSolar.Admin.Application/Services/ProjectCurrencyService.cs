@@ -69,6 +69,7 @@ public class ProjectCurrencyService
             .Include(p => p.ProjectExchangeRates)
             .Include(p => p.ProjectItems).ThenInclude(i => i.WarehouseItem)
             .Include(p => p.ProjectExpenses)
+            .Include(p => p.ProjectPayments)
             .FirstOrDefaultAsync(p => p.Id == projectId, ct)
             ?? throw new NotFoundException($"Project {projectId} was not found.");
 
@@ -97,6 +98,7 @@ public class ProjectCurrencyService
             .Include(p => p.ProjectExchangeRates)
             .Include(p => p.ProjectItems).ThenInclude(i => i.WarehouseItem)
             .Include(p => p.ProjectExpenses)
+            .Include(p => p.ProjectPayments)
             .FirstOrDefaultAsync(p => p.Id == projectId, ct)
             ?? throw new NotFoundException($"Project {projectId} was not found.");
 
@@ -141,6 +143,16 @@ public class ProjectCurrencyService
         foreach (var expense in project.ProjectExpenses)
         {
             var code = expense.Currency;
+            if (string.IsNullOrWhiteSpace(code) || !Currencies.IsSupported(code))
+                continue;
+            var from = Currencies.Normalize(code);
+            if (!string.Equals(from, projectCurrency, StringComparison.OrdinalIgnoreCase))
+                needed.Add(from);
+        }
+
+        foreach (var payment in project.ProjectPayments)
+        {
+            var code = payment.Currency;
             if (string.IsNullOrWhiteSpace(code) || !Currencies.IsSupported(code))
                 continue;
             var from = Currencies.Normalize(code);

@@ -637,4 +637,29 @@ IF COL_LENGTH(N'dbo.AppSettings', N'InstallationWarrantyYears') IS NULL
 IF NOT EXISTS (SELECT 1 FROM dbo.__SchemaPatches WHERE PatchName = N'027_WarehouseSerialsAndWarranty')
     INSERT INTO dbo.__SchemaPatches (PatchName) VALUES (N'027_WarehouseSerialsAndWarranty')
 
+IF OBJECT_ID(N'dbo.ProjectPayments', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.ProjectPayments
+    (
+        Id INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ProjectPayments PRIMARY KEY,
+        ProjectId INT NOT NULL,
+        Amount DECIMAL(18, 2) NOT NULL,
+        Currency NVARCHAR(10) NOT NULL,
+        PaymentDate DATETIME2 NULL,
+        Notes NVARCHAR(500) NULL,
+        CreatedAt DATETIME2 NOT NULL CONSTRAINT DF_ProjectPayments_CreatedAt DEFAULT (SYSUTCDATETIME()),
+        UpdatedAt DATETIME2 NOT NULL CONSTRAINT DF_ProjectPayments_UpdatedAt DEFAULT (SYSUTCDATETIME()),
+        CONSTRAINT FK_ProjectPayments_Projects
+            FOREIGN KEY (ProjectId) REFERENCES dbo.Projects (Id) ON DELETE CASCADE,
+        CONSTRAINT CK_ProjectPayments_Amount CHECK (Amount > 0),
+        CONSTRAINT CK_ProjectPayments_Currency CHECK (Currency IN (N'USD', N'UAH', N'EUR'))
+    )
+
+    CREATE INDEX IX_ProjectPayments_ProjectId
+        ON dbo.ProjectPayments (ProjectId)
+END
+
+IF NOT EXISTS (SELECT 1 FROM dbo.__SchemaPatches WHERE PatchName = N'028_ProjectPayments')
+    INSERT INTO dbo.__SchemaPatches (PatchName) VALUES (N'028_ProjectPayments')
+
 PRINT N'FreshInstall completed. Connect the app and set Auth:SeedAdmins passwords.'

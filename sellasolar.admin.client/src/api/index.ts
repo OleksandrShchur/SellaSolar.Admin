@@ -9,6 +9,7 @@ import type {
   ProjectExpense,
   ProjectItem,
   ProjectListItem,
+  ProjectPayment,
   ProjectPhoto,
   ProjectReportReadiness,
   ProjectStatus,
@@ -155,6 +156,27 @@ export const projectsApi = {
   ) => apiSend<ProjectExpense>(`/api/projects/${id}/expenses/${expenseId}`, 'PUT', body),
   removeExpense: (id: number, expenseId: number) =>
     apiSend<void>(`/api/projects/${id}/expenses/${expenseId}`, 'DELETE'),
+  addPayment: (
+    id: number,
+    body: {
+      amount: number
+      paymentDate?: string | null
+      notes?: string | null
+      currency: string
+    },
+  ) => apiSend<ProjectPayment>(`/api/projects/${id}/payments`, 'POST', body),
+  updatePayment: (
+    id: number,
+    paymentId: number,
+    body: {
+      amount: number
+      paymentDate?: string | null
+      notes?: string | null
+      currency: string
+    },
+  ) => apiSend<ProjectPayment>(`/api/projects/${id}/payments/${paymentId}`, 'PUT', body),
+  removePayment: (id: number, paymentId: number) =>
+    apiSend<void>(`/api/projects/${id}/payments/${paymentId}`, 'DELETE'),
   reportReadiness: (id: number) =>
     apiGet<ProjectReportReadiness>(`/api/projects/${id}/report/readiness`),
   generateReport: (id: number) => apiGetBlob(`/api/projects/${id}/report`),

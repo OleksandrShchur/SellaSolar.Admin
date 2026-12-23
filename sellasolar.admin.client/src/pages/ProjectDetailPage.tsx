@@ -47,6 +47,7 @@ import type {
   ProjectDetail,
   ProjectExpense,
   ProjectItem,
+  ProjectPayment,
   ProjectPhoto,
   ProjectReportBlockingItem,
   ProjectStatus,
@@ -97,6 +98,7 @@ const PdfPreview = lazy(() => import('../components/PdfPreview'))
 type PendingDelete =
   | { kind: 'item'; item: ProjectItem }
   | { kind: 'expense'; expense: ProjectExpense }
+  | { kind: 'payment'; payment: ProjectPayment }
   | { kind: 'worker'; worker: ProjectWorker }
   | { kind: 'photo'; photo: ProjectPhoto }
 
@@ -495,7 +497,7 @@ export default function ProjectDetailPage() {
 
   const projectTabs = canManageProject ? ADMIN_PROJECT_TABS : WORKER_PROJECT_TABS
   const tabLabels = canManageProject
-    ? ['Основне', 'Матеріали', 'Витрати', 'Працівники', 'Фото']
+    ? ['Основне', 'Матеріали', 'Фінанси', 'Працівники', 'Фото']
     : ['Основне', 'Матеріали', 'Фото']
 
   const [project, setProject] = useState<ProjectDetail | null>(null)
@@ -595,6 +597,16 @@ export default function ProjectDetailPage() {
     currency: '' as '' | InventoryCurrency,
   })
   const [expenseSaving, setExpenseSaving] = useState(false)
+
+  const [paymentOpen, setPaymentOpen] = useState(false)
+  const [editingPayment, setEditingPayment] = useState<ProjectPayment | null>(null)
+  const [paymentForm, setPaymentForm] = useState({
+    amount: '',
+    paymentDate: '',
+    notes: '',
+    currency: '' as '' | InventoryCurrency,
+  })
+  const [paymentSaving, setPaymentSaving] = useState(false)
 
   const [reportBlockedOpen, setReportBlockedOpen] = useState(false)
   const [reportBlockedMessage, setReportBlockedMessage] = useState<string | null>(null)
@@ -1174,6 +1186,8 @@ export default function ProjectDetailPage() {
         await projectsApi.removeItem(projectId, pendingDelete.item.id)
       } else if (pendingDelete.kind === 'expense') {
         await projectsApi.removeExpense(projectId, pendingDelete.expense.id)
+      } else if (pendingDelete.kind === 'payment') {
+        await projectsApi.removePayment(projectId, pendingDelete.payment.id)
       } else if (pendingDelete.kind === 'worker') {
         await projectsApi.removeWorker(projectId, pendingDelete.worker.id)
       } else {
@@ -1187,7 +1201,9 @@ export default function ProjectDetailPage() {
           ? err.message
           : pendingDelete.kind === 'expense'
             ? 'Не вдалося видалити витрату'
-            : 'Помилка видалення',
+            : pendingDelete.kind === 'payment'
+              ? 'Не вдалося видалити оплату'
+              : 'Помилка видалення',
       )
     } finally {
       setDeleting(false)
@@ -1250,7 +1266,12 @@ export default function ProjectDetailPage() {
             title: 'Видалити витрату?',
             message: `Видалити витрату «${pendingDelete.expense.category}»?`,
           }
-        : pendingDelete?.kind === 'worker'
+        : pendingDelete?.kind === 'payment'
+          ? {
+              title: 'Видалити оплату?',
+              message: `Видалити оплату ${formatNumber(pendingDelete.payment.amount)} ${getCurrencySymbol(pendingDelete.payment.currency)}?`,
+            }
+          : pendingDelete?.kind === 'worker'
           ? {
               title: 'Прибрати працівника?',
               message: `Прибрати «${pendingDelete.worker.fullName}» з цього проекту?`,
@@ -1357,6 +1378,62 @@ export default function ProjectDetailPage() {
       setError(err instanceof Error ? err.message : 'Не вдалося зберегти витрату')
     } finally {
       setExpenseSaving(false)
+    }
+  }
+
+  const openAddPayment = () => {
+    setEditingPayment(null)
+    setPaymentForm({
+      amount: '',
+      paymentDate: new Date().toISOString().slice(0, 10),
+      notes: '',
+      currency: (project?.currency as InventoryCurrency | null | undefined) ?? '',
+    })
+    setPaymentOpen(true)
+  }
+
+  const openEditPayment = (payment: ProjectPayment) => {
+    setEditingPayment(payment)
+    setPaymentForm({
+      amount: String(payment.amount),
+      paymentDate: payment.paymentDate ? payment.paymentDate.slice(0, 10) : '',
+      notes: payment.notes ?? '',
+      currency: (payment.currency as InventoryCurrency | null | undefined) ?? '',
+    })
+    setPaymentOpen(true)
+  }
+
+  const savePayment = async () => {
+    const amount = Number(paymentForm.amount.replace(',', '.'))
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setError('Сума оплати повинна бути більшою за нуль')
+      return
+    }
+    if (!paymentForm.currency) {
+      setError(inventoryLabels.paymentCurrencyRequired)
+      return
+    }
+    setPaymentSaving(true)
+    setError(null)
+    const body = {
+      amount,
+      paymentDate: paymentForm.paymentDate || null,
+      notes: paymentForm.notes.trim() || null,
+      currency: paymentForm.currency,
+    }
+    try {
+      if (editingPayment) {
+        await projectsApi.updatePayment(projectId, editingPayment.id, body)
+      } else {
+        await projectsApi.addPayment(projectId, body)
+      }
+      setPaymentOpen(false)
+      setEditingPayment(null)
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не вдалося зберегти оплату')
+    } finally {
+      setPaymentSaving(false)
     }
   }
 
@@ -2203,6 +2280,9 @@ export default function ProjectDetailPage() {
                 onAddExpense={openAddExpense}
                 onEditExpense={openEditExpense}
                 onDeleteExpense={(expense) => setPendingDelete({ kind: 'expense', expense })}
+                onAddPayment={openAddPayment}
+                onEditPayment={openEditPayment}
+                onDeletePayment={(payment) => setPendingDelete({ kind: 'payment', payment })}
               />
             </TabPanel>
           )}
@@ -2391,17 +2471,20 @@ export default function ProjectDetailPage() {
           setEditCustomDataErrors(false)
         }}
         fullWidth
-        maxWidth="sm"
+        fullScreen={phoneDialog}
+        maxWidth="md"
+        PaperProps={{ sx: phoneDialogPaperSx }}
       >
         <AppDialogTitle
           onClose={() => {
             setEditOpen(false)
             setEditCustomDataErrors(false)
           }}
+          sx={{ flexShrink: 0 }}
         >
           Редагувати проект
         </AppDialogTitle>
-        <DialogContent>
+        <DialogContent sx={phoneDialogContentSx}>
           <Stack spacing={2} mt={1}>
             <TextField
               label="Назва"
@@ -2423,91 +2506,120 @@ export default function ProjectDetailPage() {
               value={editForm.address}
               onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
             />
-            <FormControl fullWidth>
-              <InputLabel>Статус</InputLabel>
-              <Select
-                label="Статус"
-                value={editForm.status}
-                onChange={(e) => setEditForm({ ...editForm, status: e.target.value as ProjectStatus })}
-              >
-                <MenuItem value="Awaiting">Очікує</MenuItem>
-                <MenuItem value="InProgress">У роботі</MenuItem>
-                {editForm.status === 'Completed' && (
-                  <MenuItem value="Completed">Завершено</MenuItem>
-                )}
-              </Select>
-            </FormControl>
             <TextField
               label="Ім'я клієнта"
               fullWidth
               value={editForm.customerName}
               onChange={(e) => setEditForm({ ...editForm, customerName: e.target.value })}
             />
-            <TextField
-              label="Телефон"
-              fullWidth
-              value={editForm.customerPhone}
-              onChange={(e) =>
-                setEditForm({ ...editForm, customerPhone: applyPhoneInputChange(e.target.value) })
-              }
-              type="tel"
-              inputMode="numeric"
-              autoComplete="tel"
-              placeholder="098 244 11 70"
-              helperText={phoneInputHelperText(editForm.customerPhone)}
-              error={hasInvalidNumericChars(editForm.customerPhone)}
-              inputProps={{ pattern: '[0-9 ]*' }}
-            />
-            <TextField
-              label="Email"
-              fullWidth
-              value={editForm.customerEmail}
-              onChange={(e) => setEditForm({ ...editForm, customerEmail: e.target.value })}
-            />
-            <TextField
-              type="date"
-              label="Дата початку"
-              InputLabelProps={{ shrink: true }}
-              fullWidth
-              value={editForm.startDate}
-              onChange={(e) => setEditForm({ ...editForm, startDate: e.target.value })}
-            />
-            <TextField
-              type="date"
-              label="Дата завершення"
-              InputLabelProps={{ shrink: true }}
-              fullWidth
-              value={editForm.endDate}
-              onChange={(e) => setEditForm({ ...editForm, endDate: e.target.value })}
-            />
-            <FormControl fullWidth disabled={project.status === 'Completed'}>
-              <InputLabel id="project-edit-currency-label">{inventoryLabels.projectCurrency}</InputLabel>
-              <Select
-                labelId="project-edit-currency-label"
-                label={inventoryLabels.projectCurrency}
-                value={editForm.currency}
-                displayEmpty
-                renderValue={renderInventoryCurrencySelectValue}
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
+                gap: 2,
+                alignItems: 'start',
+              }}
+            >
+              <TextField
+                label="Телефон"
+                fullWidth
+                value={editForm.customerPhone}
                 onChange={(e) =>
-                  setEditForm({
-                    ...editForm,
-                    currency: e.target.value as '' | InventoryCurrency,
-                  })
+                  setEditForm({ ...editForm, customerPhone: applyPhoneInputChange(e.target.value) })
                 }
-              >
-                <MenuItem value="">
-                  <em>Не обрано</em>
-                </MenuItem>
-                {INVENTORY_CURRENCIES.map((c) => (
-                  <MenuItem key={c.code} value={c.code}>
-                    {c.label}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-            <Typography variant="caption" color="text.secondary">
-              Необов’язково. Потрібна лише для генерації акту.
-            </Typography>
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel"
+                placeholder="098 244 11 70"
+                helperText={phoneInputHelperText(editForm.customerPhone)}
+                error={hasInvalidNumericChars(editForm.customerPhone)}
+                inputProps={{ pattern: '[0-9 ]*' }}
+              />
+              <TextField
+                label="Email"
+                fullWidth
+                value={editForm.customerEmail}
+                onChange={(e) => setEditForm({ ...editForm, customerEmail: e.target.value })}
+              />
+            </Box>
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
+                gap: 2,
+                alignItems: 'start',
+              }}
+            >
+              <TextField
+                type="date"
+                label="Дата початку"
+                InputLabelProps={{ shrink: true }}
+                fullWidth
+                value={editForm.startDate}
+                onChange={(e) => setEditForm({ ...editForm, startDate: e.target.value })}
+              />
+              <TextField
+                type="date"
+                label="Дата завершення"
+                InputLabelProps={{ shrink: true }}
+                fullWidth
+                value={editForm.endDate}
+                onChange={(e) => setEditForm({ ...editForm, endDate: e.target.value })}
+              />
+            </Box>
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
+                gap: 2,
+                alignItems: 'start',
+              }}
+            >
+              <FormControl fullWidth>
+                <InputLabel>Статус</InputLabel>
+                <Select
+                  label="Статус"
+                  value={editForm.status}
+                  onChange={(e) => setEditForm({ ...editForm, status: e.target.value as ProjectStatus })}
+                >
+                  <MenuItem value="Awaiting">Очікує</MenuItem>
+                  <MenuItem value="InProgress">У роботі</MenuItem>
+                  {editForm.status === 'Completed' && (
+                    <MenuItem value="Completed">Завершено</MenuItem>
+                  )}
+                </Select>
+              </FormControl>
+              <Stack spacing={0.5}>
+                <FormControl fullWidth disabled={project.status === 'Completed'}>
+                  <InputLabel id="project-edit-currency-label">{inventoryLabels.projectCurrency}</InputLabel>
+                  <Select
+                    labelId="project-edit-currency-label"
+                    label={inventoryLabels.projectCurrency}
+                    value={editForm.currency}
+                    displayEmpty
+                    renderValue={renderInventoryCurrencySelectValue}
+                    onChange={(e) =>
+                      setEditForm({
+                        ...editForm,
+                        currency: e.target.value as '' | InventoryCurrency,
+                      })
+                    }
+                  >
+                    <MenuItem value="">
+                      <em>Не обрано</em>
+                    </MenuItem>
+                    {INVENTORY_CURRENCIES.map((c) => (
+                      <MenuItem key={c.code} value={c.code}>
+                        {c.label}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+                <Typography variant="caption" color="text.secondary" sx={{ px: 1.75 }}>
+                  Необов’язково. Потрібна лише для генерації акту.
+                </Typography>
+              </Stack>
+            </Box>
             <CustomDataEditor
               rows={editForm.customData}
               onChange={(customData) => {
@@ -2518,7 +2630,7 @@ export default function ProjectDetailPage() {
             />
           </Stack>
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={{ flexShrink: 0 }}>
           <Button
             variant="text"
             onClick={() => {
@@ -2915,6 +3027,98 @@ export default function ProjectDetailPage() {
             onClick={() => void saveExpense()}
           >
             {expenseSaving ? 'Збереження…' : 'Зберегти'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={paymentOpen}
+        onClose={() => {
+          if (!paymentSaving) setPaymentOpen(false)
+        }}
+        fullWidth
+        fullScreen={phoneDialog}
+        maxWidth="sm"
+        PaperProps={{ sx: phoneDialogPaperSx }}
+      >
+        <AppDialogTitle
+          onClose={() => {
+            if (!paymentSaving) setPaymentOpen(false)
+          }}
+          closeDisabled={paymentSaving}
+          sx={{ flexShrink: 0 }}
+        >
+          {editingPayment ? inventoryLabels.editPayment : inventoryLabels.addPayment}
+        </AppDialogTitle>
+        <DialogContent sx={phoneDialogContentSx}>
+          <Stack spacing={2} mt={1}>
+            <Stack
+              direction={{ xs: 'column', sm: 'row' }}
+              spacing={2}
+              alignItems={{ sm: 'flex-start' }}
+            >
+              <FormControl fullWidth required>
+                <InputLabel id="payment-currency-label">{inventoryLabels.currency}</InputLabel>
+                <Select
+                  labelId="payment-currency-label"
+                  label={inventoryLabels.currency}
+                  value={paymentForm.currency}
+                  onChange={(e) =>
+                    setPaymentForm({
+                      ...paymentForm,
+                      currency: e.target.value as '' | InventoryCurrency,
+                    })
+                  }
+                >
+                  {INVENTORY_CURRENCIES.map((c) => (
+                    <MenuItem key={c.code} value={c.code}>
+                      {c.label}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+              <TextField
+                label={
+                  paymentForm.currency
+                    ? `Сума (${getCurrencySymbol(paymentForm.currency)})`
+                    : 'Сума'
+                }
+                fullWidth
+                required
+                value={paymentForm.amount}
+                onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
+              />
+            </Stack>
+            <TextField
+              type="date"
+              label="Дата оплати"
+              InputLabelProps={{ shrink: true }}
+              fullWidth
+              value={paymentForm.paymentDate}
+              onChange={(e) => setPaymentForm({ ...paymentForm, paymentDate: e.target.value })}
+            />
+            <TextField
+              label="Нотатки"
+              placeholder="Аванс готівкою, переказ на карту…"
+              multiline
+              minRows={2}
+              fullWidth
+              value={paymentForm.notes}
+              onChange={(e) => setPaymentForm({ ...paymentForm, notes: e.target.value })}
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ flexShrink: 0 }}>
+          <Button variant="text" disabled={paymentSaving} onClick={() => setPaymentOpen(false)}>
+            Скасувати
+          </Button>
+          <Button
+            variant="contained"
+            color="primary"
+            disabled={paymentSaving}
+            onClick={() => void savePayment()}
+          >
+            {paymentSaving ? 'Збереження…' : 'Зберегти'}
           </Button>
         </DialogActions>
       </Dialog>
