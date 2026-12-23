@@ -13,6 +13,7 @@ import {
   IconButton,
   InputLabel,
   MenuItem,
+  Pagination,
   Select,
   Snackbar,
   Stack,
@@ -78,6 +79,7 @@ export default function WarehouseDetailPage() {
   const [itemDeleteOpen, setItemDeleteOpen] = useState(false)
   const [deletingItem, setDeletingItem] = useState(false)
   const [currencyChangeOpen, setCurrencyChangeOpen] = useState(false)
+  const [serialPage, setSerialPage] = useState(1)
   const [form, setForm] = useState({
     name: '',
     category: '',
@@ -98,6 +100,10 @@ export default function WarehouseDetailPage() {
     notes: '',
     serialNumbers: [''] as string[],
   })
+
+  useEffect(() => {
+    setSerialPage(1)
+  }, [itemId, isSmUp])
   const [unitEdit, setUnitEdit] = useState<{ id: number; serialNumber: string } | null>(null)
 
   const load = async () => {
@@ -326,6 +332,12 @@ export default function WarehouseDetailPage() {
   }
 
   const lotView = lotViewId == null ? null : (item.lots.find((lot) => lot.lotId === lotViewId) ?? null)
+  const serialUnits = item.units ?? []
+  const serialPageSize = isSmUp ? 10 : 5
+  const serialPageCount = Math.max(1, Math.ceil(serialUnits.length / serialPageSize))
+  const currentSerialPage = Math.min(serialPage, serialPageCount)
+  const serialPageStart = (currentSerialPage - 1) * serialPageSize
+  const visibleSerialUnits = serialUnits.slice(serialPageStart, serialPageStart + serialPageSize)
   const receiveQty = Number(receiveForm.quantity)
   const receiveTrackedLimitExceeded =
     (item.trackSerialNumber || item.hasManufacturerWarranty) &&
@@ -420,21 +432,26 @@ export default function WarehouseDetailPage() {
           <Typography variant="subtitle1" fontWeight={800} mb={1.75} sx={{ letterSpacing: '-0.01em' }}>
             {inventoryLabels.serialNumbers}
           </Typography>
-          {(item.units ?? []).length === 0 ? (
+          {serialUnits.length === 0 ? (
             <Typography color="text.secondary">Серійні одиниці з’являться після додавання на склад.</Typography>
           ) : (
             <Stack spacing={1}>
-              {(item.units ?? []).map((unit, index) => (
+              {visibleSerialUnits.map((unit, index) => (
                 <Stack
                   key={unit.id}
                   direction={{ xs: 'column', sm: 'row' }}
                   spacing={1}
                   alignItems={{ sm: 'center' }}
                   justifyContent="space-between"
+                  sx={{
+                    pb: 1,
+                    borderBottom: index < visibleSerialUnits.length - 1 ? '1px solid' : 'none',
+                    borderColor: 'divider',
+                  }}
                 >
                   <Box>
                     <Typography fontWeight={700}>
-                      {unit.serialNumber?.trim() ? unit.serialNumber : `Одиниця ${index + 1} · серійний не вказано`}
+                      {unit.serialNumber?.trim() ? unit.serialNumber : `Одиниця ${serialPageStart + index + 1} · серійний не вказано`}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
                       {unit.projectName
@@ -452,6 +469,28 @@ export default function WarehouseDetailPage() {
                   </Button>
                 </Stack>
               ))}
+            </Stack>
+          )}
+          {serialUnits.length > serialPageSize && (
+            <Stack
+              direction={{ xs: 'column', sm: 'row' }}
+              justifyContent="space-between"
+              alignItems="center"
+              spacing={1}
+              sx={{ mt: 2 }}
+            >
+              <Typography variant="body2" color="text.secondary">
+                Показано {serialPageStart + 1}-{Math.min(serialPageStart + serialPageSize, serialUnits.length)} із {serialUnits.length}
+              </Typography>
+              <Pagination
+                count={serialPageCount}
+                page={currentSerialPage}
+                onChange={(_, page) => setSerialPage(page)}
+                size={isSmUp ? 'medium' : 'small'}
+                siblingCount={0}
+                boundaryCount={1}
+                aria-label="Serial number pages"
+              />
             </Stack>
           )}
         </DetailPanel>
@@ -891,12 +930,6 @@ export default function WarehouseDetailPage() {
                 InputProps={{ readOnly: true }}
               />
               <TextField
-                label={inventoryLabels.currency}
-                value={getCurrencyLabel(item.currency)}
-                fullWidth
-                InputProps={{ readOnly: true }}
-              />
-              <TextField
                 label={inventoryLabels.onHand}
                 value={`${formatNumber(lotView.quantityOnHand)} ${item.unit}`}
                 fullWidth
@@ -914,18 +947,20 @@ export default function WarehouseDetailPage() {
                 fullWidth
                 InputProps={{ readOnly: true }}
               />
-              <TextField
-                label={inventoryLabels.unitCost}
-                value={money(lotView.unitCost)}
-                fullWidth
-                InputProps={{ readOnly: true }}
-              />
-              <TextField
-                label={inventoryLabels.unitSellPrice}
-                value={money(lotView.unitSellPrice)}
-                fullWidth
-                InputProps={{ readOnly: true }}
-              />
+              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2 }}>
+                <TextField
+                  label={inventoryLabels.unitCost}
+                  value={money(lotView.unitCost)}
+                  fullWidth
+                  InputProps={{ readOnly: true }}
+                />
+                <TextField
+                  label={inventoryLabels.unitSellPrice}
+                  value={money(lotView.unitSellPrice)}
+                  fullWidth
+                  InputProps={{ readOnly: true }}
+                />
+              </Box>
               <TextField
                 label="Постачальник"
                 value={lotView.supplier || '—'}

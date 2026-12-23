@@ -11,6 +11,7 @@ import {
   DialogActions,
   DialogContent,
   FormControl,
+  FormHelperText,
   IconButton,
   InputAdornment,
   InputLabel,
@@ -598,6 +599,8 @@ export default function ProjectDetailPage() {
     currency: '' as '' | InventoryCurrency,
   })
   const [expenseSaving, setExpenseSaving] = useState(false)
+  const [expenseValidationAttempted, setExpenseValidationAttempted] = useState(false)
+  const [validationToast, setValidationToast] = useState<string | null>(null)
 
   const [paymentOpen, setPaymentOpen] = useState(false)
   const [editingPayment, setEditingPayment] = useState<ProjectPayment | null>(null)
@@ -608,6 +611,7 @@ export default function ProjectDetailPage() {
     currency: '' as '' | InventoryCurrency,
   })
   const [paymentSaving, setPaymentSaving] = useState(false)
+  const [paymentValidationAttempted, setPaymentValidationAttempted] = useState(false)
 
   const [reportBlockedOpen, setReportBlockedOpen] = useState(false)
   const [reportBlockedMessage, setReportBlockedMessage] = useState<string | null>(null)
@@ -1320,6 +1324,8 @@ export default function ProjectDetailPage() {
 
   const openAddExpense = () => {
     setEditingExpense(null)
+    setExpenseValidationAttempted(false)
+    setValidationToast(null)
     setExpenseForm({
       category: '',
       amount: '',
@@ -1332,6 +1338,8 @@ export default function ProjectDetailPage() {
 
   const openEditExpense = (expense: ProjectExpense) => {
     setEditingExpense(expense)
+    setExpenseValidationAttempted(false)
+    setValidationToast(null)
     setExpenseForm({
       category: expense.category,
       amount: String(expense.amount),
@@ -1343,18 +1351,21 @@ export default function ProjectDetailPage() {
   }
 
   const saveExpense = async () => {
+    setExpenseValidationAttempted(true)
     const category = expenseForm.category.trim()
     const amount = Number(expenseForm.amount.replace(',', '.'))
-    if (!category) {
-      setError('Назва обовʼязкова')
-      return
-    }
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setError('Сума повинна бути більшою за нуль')
-      return
-    }
-    if (!expenseForm.currency) {
-      setError(inventoryLabels.expenseCurrencyRequired)
+    const validationMessage = !category
+      ? 'Вкажіть назву витрати.'
+      : !expenseForm.currency
+        ? inventoryLabels.expenseCurrencyRequired
+        : !Number.isFinite(amount) || amount <= 0
+          ? expenseForm.amount.trim()
+            ? 'Сума має бути числом більше за нуль.'
+            : 'Вкажіть суму витрати.'
+          : null
+    if (validationMessage) {
+      setError(null)
+      setValidationToast(validationMessage)
       return
     }
     setExpenseSaving(true)
@@ -1374,6 +1385,8 @@ export default function ProjectDetailPage() {
       }
       setExpenseOpen(false)
       setEditingExpense(null)
+      setExpenseValidationAttempted(false)
+      setValidationToast(null)
       await load()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не вдалося зберегти витрату')
@@ -1384,6 +1397,8 @@ export default function ProjectDetailPage() {
 
   const openAddPayment = () => {
     setEditingPayment(null)
+    setPaymentValidationAttempted(false)
+    setValidationToast(null)
     setPaymentForm({
       amount: '',
       paymentDate: new Date().toISOString().slice(0, 10),
@@ -1395,6 +1410,8 @@ export default function ProjectDetailPage() {
 
   const openEditPayment = (payment: ProjectPayment) => {
     setEditingPayment(payment)
+    setPaymentValidationAttempted(false)
+    setValidationToast(null)
     setPaymentForm({
       amount: String(payment.amount),
       paymentDate: payment.paymentDate ? payment.paymentDate.slice(0, 10) : '',
@@ -1405,13 +1422,18 @@ export default function ProjectDetailPage() {
   }
 
   const savePayment = async () => {
+    setPaymentValidationAttempted(true)
     const amount = Number(paymentForm.amount.replace(',', '.'))
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setError('Сума оплати повинна бути більшою за нуль')
-      return
-    }
-    if (!paymentForm.currency) {
-      setError(inventoryLabels.paymentCurrencyRequired)
+    const validationMessage = !paymentForm.currency
+      ? inventoryLabels.paymentCurrencyRequired
+      : !Number.isFinite(amount) || amount <= 0
+        ? paymentForm.amount.trim()
+          ? 'Сума має бути числом більше за нуль.'
+          : 'Вкажіть суму оплати.'
+        : null
+    if (validationMessage) {
+      setError(null)
+      setValidationToast(validationMessage)
       return
     }
     setPaymentSaving(true)
@@ -1430,6 +1452,8 @@ export default function ProjectDetailPage() {
       }
       setPaymentOpen(false)
       setEditingPayment(null)
+      setPaymentValidationAttempted(false)
+      setValidationToast(null)
       await load()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не вдалося зберегти оплату')
@@ -1442,6 +1466,29 @@ export default function ProjectDetailPage() {
     if (error) return <Alert severity="error">{error}</Alert>
     return <DetailPageSkeleton variant="tabbed" />
   }
+
+  const expenseAmount = Number(expenseForm.amount.replace(',', '.'))
+  const expenseAmountInvalid = !Number.isFinite(expenseAmount) || expenseAmount <= 0
+  const expenseAmountError = expenseForm.amount.trim()
+    ? 'Сума має бути числом більше за нуль.'
+    : 'Вкажіть суму витрати.'
+  const expenseValidationMessage = !expenseForm.category.trim()
+    ? 'Вкажіть назву витрати.'
+    : !expenseForm.currency
+      ? inventoryLabels.expenseCurrencyRequired
+      : expenseAmountInvalid
+        ? expenseAmountError
+        : null
+  const paymentAmount = Number(paymentForm.amount.replace(',', '.'))
+  const paymentAmountInvalid = !Number.isFinite(paymentAmount) || paymentAmount <= 0
+  const paymentAmountError = paymentForm.amount.trim()
+    ? 'Сума має бути числом більше за нуль.'
+    : 'Вкажіть суму оплати.'
+  const paymentValidationMessage = !paymentForm.currency
+    ? inventoryLabels.paymentCurrencyRequired
+    : paymentAmountInvalid
+      ? paymentAmountError
+      : null
 
   const tryComplete = () => {
     const incomplete = project.items.some(
@@ -2955,6 +3002,11 @@ export default function ProjectDetailPage() {
           {editingExpense ? 'Редагувати витрату' : 'Додати витрату'}
         </AppDialogTitle>
         <DialogContent sx={phoneDialogContentSx}>
+          {expenseValidationAttempted && expenseValidationMessage && (
+            <Alert severity="error" sx={{ mt: 1, mb: 1 }}>
+              {expenseValidationMessage}
+            </Alert>
+          )}
           <Stack spacing={2} mt={1}>
             <TextField
               label="Назва"
@@ -2963,8 +3015,14 @@ export default function ProjectDetailPage() {
               required
               value={expenseForm.category}
               onChange={(e) => setExpenseForm({ ...expenseForm, category: e.target.value })}
+              error={expenseValidationAttempted && !expenseForm.category.trim()}
+              helperText={
+                expenseValidationAttempted && !expenseForm.category.trim()
+                  ? 'Вкажіть назву витрати.'
+                  : ' '
+              }
             />
-            <FormControl fullWidth required>
+            <FormControl fullWidth required error={expenseValidationAttempted && !expenseForm.currency}>
               <InputLabel id="expense-currency-label">{inventoryLabels.currency}</InputLabel>
               <Select
                 labelId="expense-currency-label"
@@ -2983,6 +3041,9 @@ export default function ProjectDetailPage() {
                   </MenuItem>
                 ))}
               </Select>
+              {expenseValidationAttempted && !expenseForm.currency && (
+                <FormHelperText>{inventoryLabels.expenseCurrencyRequired}</FormHelperText>
+              )}
             </FormControl>
             <TextField
               label={
@@ -2994,6 +3055,8 @@ export default function ProjectDetailPage() {
               required
               value={expenseForm.amount}
               onChange={(e) => setExpenseForm({ ...expenseForm, amount: e.target.value })}
+              error={expenseValidationAttempted && expenseAmountInvalid}
+              helperText={expenseValidationAttempted && expenseAmountInvalid ? expenseAmountError : ' '}
             />
             <DateField
               label="Дата"
@@ -3046,13 +3109,18 @@ export default function ProjectDetailPage() {
           {editingPayment ? inventoryLabels.editPayment : inventoryLabels.addPayment}
         </AppDialogTitle>
         <DialogContent sx={phoneDialogContentSx}>
+          {paymentValidationAttempted && paymentValidationMessage && (
+            <Alert severity="error" sx={{ mt: 1, mb: 1 }}>
+              {paymentValidationMessage}
+            </Alert>
+          )}
           <Stack spacing={2} mt={1}>
             <Stack
               direction={{ xs: 'column', sm: 'row' }}
               spacing={2}
               alignItems={{ sm: 'flex-start' }}
             >
-              <FormControl fullWidth required>
+              <FormControl fullWidth required error={paymentValidationAttempted && !paymentForm.currency}>
                 <InputLabel id="payment-currency-label">{inventoryLabels.currency}</InputLabel>
                 <Select
                   labelId="payment-currency-label"
@@ -3071,6 +3139,9 @@ export default function ProjectDetailPage() {
                     </MenuItem>
                   ))}
                 </Select>
+              {paymentValidationAttempted && !paymentForm.currency && (
+                <FormHelperText>{inventoryLabels.paymentCurrencyRequired}</FormHelperText>
+              )}
               </FormControl>
               <TextField
                 label={
@@ -3082,6 +3153,8 @@ export default function ProjectDetailPage() {
                 required
                 value={paymentForm.amount}
                 onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
+                error={paymentValidationAttempted && paymentAmountInvalid}
+                helperText={paymentValidationAttempted && paymentAmountInvalid ? paymentAmountError : ' '}
               />
             </Stack>
             <DateField
@@ -3430,6 +3503,18 @@ export default function ProjectDetailPage() {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <Snackbar
+        open={validationToast != null}
+        autoHideDuration={5000}
+        onClose={() => setValidationToast(null)}
+        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+        sx={{ zIndex: theme.zIndex.snackbar + 1 }}
+      >
+        <Alert severity="error" variant="filled" onClose={() => setValidationToast(null)}>
+          {validationToast}
+        </Alert>
+      </Snackbar>
 
       <Snackbar
         open={Boolean(shareError)}

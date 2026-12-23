@@ -53,6 +53,7 @@ import {
 } from '../utils/labels'
 import AddFab from '../components/AddFab'
 import AppDialogTitle from '../components/AppDialogTitle'
+import MobileListPagination, { MOBILE_LIST_PAGE_SIZE } from '../components/MobileListPagination'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { CardListSkeleton } from '../components/PageSkeletons'
 import RowActionsMenu, { type RowActionItem } from '../components/RowActionsMenu'
@@ -92,6 +93,7 @@ export default function UsersPage() {
   const navigate = useNavigate()
 
   const [rows, setRows] = useState<UserListItem[]>([])
+  const [mobilePage, setMobilePage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [searchInput, setSearchInput] = useState('')
@@ -145,8 +147,16 @@ export default function UsersPage() {
   }, [searchInput])
 
   useEffect(() => {
+    setMobilePage(1)
     void load()
   }, [roleFilter, statusFilter, search])
+
+  const mobilePageCount = Math.max(1, Math.ceil(rows.length / MOBILE_LIST_PAGE_SIZE))
+  const currentMobilePage = Math.min(mobilePage, mobilePageCount)
+  const mobileRows = rows.slice(
+    (currentMobilePage - 1) * MOBILE_LIST_PAGE_SIZE,
+    currentMobilePage * MOBILE_LIST_PAGE_SIZE,
+  )
 
   const openEdit = (row: UserListItem) => {
     setEditUser(row)
@@ -579,7 +589,7 @@ export default function UsersPage() {
                 <Typography color="text.secondary">Співробітників не знайдено</Typography>
               )}
               <AnimatePresence initial={false} mode="popLayout">
-                {rows.map((row) => (
+                {mobileRows.map((row) => (
                   <AnimatedListItem key={row.id} id={row.id}>
                     <SpotlightSurface radius={200} intensity={0.1} sx={{ borderRadius: 2 }}>
                       <Card
@@ -610,6 +620,12 @@ export default function UsersPage() {
                 ))}
               </AnimatePresence>
             </Stack>
+            <MobileListPagination
+              page={currentMobilePage}
+              pageSize={MOBILE_LIST_PAGE_SIZE}
+              total={rows.length}
+              onChange={setMobilePage}
+            />
           </AnimatedList>
         )
       ) : (

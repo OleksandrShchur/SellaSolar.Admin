@@ -19,6 +19,7 @@ import {
   InputLabel,
   MenuItem,
   Select,
+  Snackbar,
   Stack,
   TextField,
   ToggleButton,
@@ -50,6 +51,7 @@ import SerialTrackingFields, {
   resizeSerials,
 } from '../components/SerialTrackingFields'
 import AppDialogTitle from '../components/AppDialogTitle'
+import MobileListPagination, { MOBILE_LIST_PAGE_SIZE } from '../components/MobileListPagination'
 import { surfaceSx, panelPad, nestedCardPad, dataGridSx } from '../components/DetailPanel'
 import { CardListSkeleton } from '../components/PageSkeletons'
 import RowActionsMenu, { type RowActionItem } from '../components/RowActionsMenu'
@@ -58,6 +60,18 @@ import AnimatedNumber from '../motion/AnimatedNumber'
 import SpotlightSurface from '../motion/SpotlightSurface'
 
 type StockFilter = 'all' | 'low' | 'order'
+
+const MAX_NAME_LENGTH = 200
+const MAX_CATEGORY_LENGTH = 100
+const MAX_UNIT_LENGTH = 50
+const MAX_SUPPLIER_LENGTH = 200
+const MAX_NOTES_LENGTH = 2000
+
+function lengthError(label: string, value: string, max: number): string | null {
+  return value.length > max
+    ? `${label}: максимум ${max} символів (зараз ${value.length}).`
+    : null
+}
 
 const toggleButtonSx = {
   flexShrink: 0,
@@ -92,6 +106,7 @@ export default function WarehousePage() {
   const navigate = useNavigate()
 
   const [rows, setRows] = useState<WarehouseItemList[]>([])
+  const [mobilePage, setMobilePage] = useState(1)
   const [purchaseRequests, setPurchaseRequests] = useState<NonCatalogPurchaseRequest[]>([])
   const [categories, setCategories] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
@@ -104,6 +119,8 @@ export default function WarehousePage() {
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState(emptyForm)
   const [saving, setSaving] = useState(false)
+  const [createValidationAttempted, setCreateValidationAttempted] = useState(false)
+  const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [promotingId, setPromotingId] = useState<number | null>(null)
   const [promoteRequest, setPromoteRequest] = useState<NonCatalogPurchaseRequest | null>(null)
   const [promoteCurrency, setPromoteCurrency] = useState<'' | InventoryCurrency>('')
@@ -148,8 +165,16 @@ export default function WarehousePage() {
   }, [searchInput])
 
   useEffect(() => {
+    setMobilePage(1)
     void load()
   }, [category, stockFilter, search])
+
+  const mobilePageCount = Math.max(1, Math.ceil(rows.length / MOBILE_LIST_PAGE_SIZE))
+  const currentMobilePage = Math.min(mobilePage, mobilePageCount)
+  const mobileRows = rows.slice(
+    (currentMobilePage - 1) * MOBILE_LIST_PAGE_SIZE,
+    currentMobilePage * MOBILE_LIST_PAGE_SIZE,
+  )
 
   const columns: GridColDef<WarehouseItemList>[] = [
     {
@@ -232,6 +257,8 @@ export default function WarehousePage() {
 
   const openCreate = () => {
     setForm(emptyForm)
+    setCreateValidationAttempted(false)
+    setToastMessage(null)
     setOpen(true)
   }
 
@@ -242,13 +269,24 @@ export default function WarehousePage() {
     createQty > MAX_TRACKED_QUANTITY_PER_ADD
 
   const save = async () => {
-    setSaving(true)
-    setError(null)
-    if (!form.currency) {
-      setError(inventoryLabels.currencyRequired)
-      setSaving(false)
+    setCreateValidationAttempted(true)
+    const fieldErrors = [
+      !form.name.trim() ? 'Вкажіть назву позиції.' : lengthError('Назва', form.name, MAX_NAME_LENGTH),
+      !form.category.trim()
+        ? 'Вкажіть категорію позиції.'
+        : lengthError('Категорія', form.category, MAX_CATEGORY_LENGTH),
+      !form.unit.trim() ? 'Вкажіть одиницю виміру.' : lengthError('Одиниця', form.unit, MAX_UNIT_LENGTH),
+      lengthError('Постачальник', form.supplier, MAX_SUPPLIER_LENGTH),
+      lengthError('Примітки', form.notes, MAX_NOTES_LENGTH),
+      ...form.serialNumbers.map((serial, index) => lengthError(`Серійний номер ${index + 1}`, serial, 100)),
+    ].filter((message): message is string => !!message)
+
+    if (!form.currency) fieldErrors.unshift(inventoryLabels.currencyRequired)
+    if (fieldErrors.length > 0) {
+      setToastMessage(fieldErrors[0] ?? 'Перевірте заповнення полів.')
       return
     }
+
     const qty = Number(form.quantityInStock)
     const body = {
       name: form.name,
@@ -267,41 +305,40 @@ export default function WarehousePage() {
       serialNumbers: form.trackSerialNumber ? form.serialNumbers : null,
     }
     if (form.trackSerialNumber && qty > 0 && !Number.isInteger(qty)) {
-      setError('Для серійних позицій кількість має бути цілим числом')
-      setSaving(false)
+      setToastMessage('Для серійних позицій кількість має бути цілим числом.')
       return
     }
     if ((form.trackSerialNumber || form.hasManufacturerWarranty) && qty > MAX_TRACKED_QUANTITY_PER_ADD) {
-      setError(inventoryLabels.trackedQuantityLimitExceeded)
-      setSaving(false)
+      setToastMessage(inventoryLabels.trackedQuantityLimitExceeded)
       return
     }
     if (form.hasManufacturerWarranty) {
       const years = Number(form.warrantyYears)
       if (!Number.isInteger(years) || years < 1 || years > 50) {
-        setError('Вкажіть гарантію виробника від 1 до 50 років')
-        setSaving(false)
+        setToastMessage('Роки гарантії виробника мають бути цілим числом від 1 до 50.')
         return
       }
     }
     if (qty > 0 && form.unitSellPrice === '') {
-      setError('Вкажіть ціну продажу для початкової партії')
-      setSaving(false)
+      setToastMessage('Вкажіть ціну продажу для початкової партії.')
       return
     }
     const buy = form.unitCost === '' ? 0 : Number(form.unitCost)
     const sell = form.unitSellPrice === '' ? null : Number(form.unitSellPrice)
     if (sell != null && Number.isFinite(sell) && Number.isFinite(buy) && sell < buy) {
-      setError(inventoryLabels.sellPriceBelowCost)
-      setSaving(false)
+      setToastMessage(inventoryLabels.sellPriceBelowCost)
       return
     }
+    setSaving(true)
+    setError(null)
     try {
       await warehouseApi.create(body)
       setOpen(false)
+      setCreateValidationAttempted(false)
+      setToastMessage(null)
       await load()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не вдалося зберегти')
+      setToastMessage(err instanceof Error ? err.message : 'Не вдалося зберегти позицію складу.')
     } finally {
       setSaving(false)
     }
@@ -331,6 +368,27 @@ export default function WarehousePage() {
 
   const showOrderMode = stockFilter === 'order'
   const showPurchaseRequests = stockFilter !== 'low' && purchaseRequests.length > 0
+  const createFieldErrors = createValidationAttempted
+    ? {
+        name: !form.name.trim()
+          ? 'Вкажіть назву позиції.'
+          : lengthError('Назва', form.name, MAX_NAME_LENGTH),
+        category: !form.category.trim()
+          ? 'Вкажіть категорію позиції.'
+          : lengthError('Категорія', form.category, MAX_CATEGORY_LENGTH),
+        unit: !form.unit.trim()
+          ? 'Вкажіть одиницю виміру.'
+          : lengthError('Одиниця', form.unit, MAX_UNIT_LENGTH),
+        supplier: lengthError('Постачальник', form.supplier, MAX_SUPPLIER_LENGTH),
+        notes: lengthError('Примітки', form.notes, MAX_NOTES_LENGTH),
+      }
+    : { name: null, category: null, unit: null, supplier: null, notes: null }
+  const warrantyYearsError =
+    createValidationAttempted && form.hasManufacturerWarranty
+      ? !Number.isInteger(Number(form.warrantyYears)) || Number(form.warrantyYears) < 1 || Number(form.warrantyYears) > 50
+        ? 'Роки гарантії мають бути цілим числом від 1 до 50.'
+        : null
+      : null
 
   const searchField = (sx: object) => (
     <TextField
@@ -650,7 +708,7 @@ export default function WarehousePage() {
                 <Typography color="text.secondary">Позицій не знайдено</Typography>
               )}
               <AnimatePresence initial={false} mode="popLayout">
-                {rows.map((row) => (
+                {mobileRows.map((row) => (
                   <AnimatedListItem key={row.id} id={row.id}>
                     <SpotlightSurface radius={200} intensity={0.1} sx={{ borderRadius: 2 }}>
                       <Card
@@ -701,6 +759,12 @@ export default function WarehousePage() {
                 ))}
               </AnimatePresence>
             </Stack>
+            <MobileListPagination
+              page={currentMobilePage}
+              pageSize={MOBILE_LIST_PAGE_SIZE}
+              total={rows.length}
+              onChange={setMobilePage}
+            />
           </AnimatedList>
         )
       ) : (
@@ -771,6 +835,8 @@ export default function WarehousePage() {
               fullWidth
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
+              error={!!createFieldErrors.name}
+              helperText={createFieldErrors.name || `До ${MAX_NAME_LENGTH} символів.`}
             />
             <Autocomplete
               freeSolo
@@ -783,7 +849,8 @@ export default function WarehousePage() {
                   label="Категорія"
                   required
                   fullWidth
-                  helperText="Оберіть існуючу або введіть нову"
+                  error={!!createFieldErrors.category}
+                  helperText={createFieldErrors.category || `До ${MAX_CATEGORY_LENGTH} символів. Оберіть наявну або введіть нову.`}
                 />
               )}
             />
@@ -798,6 +865,8 @@ export default function WarehousePage() {
                 fullWidth
                 value={form.unit}
                 onChange={(e) => setForm({ ...form, unit: e.target.value })}
+                error={!!createFieldErrors.unit}
+                helperText={createFieldErrors.unit || `До ${MAX_UNIT_LENGTH} символів.`}
               />
               <FormControl fullWidth required>
                 <InputLabel id="warehouse-create-currency-label">{inventoryLabels.currency}</InputLabel>
@@ -904,6 +973,8 @@ export default function WarehousePage() {
               fullWidth
               value={form.supplier}
               onChange={(e) => setForm({ ...form, supplier: e.target.value })}
+              error={!!createFieldErrors.supplier}
+              helperText={createFieldErrors.supplier || `До ${MAX_SUPPLIER_LENGTH} символів.`}
             />
             <TextField
               label="Примітки"
@@ -912,6 +983,8 @@ export default function WarehousePage() {
               fullWidth
               value={form.notes}
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
+              error={!!createFieldErrors.notes}
+              helperText={createFieldErrors.notes || `До ${MAX_NOTES_LENGTH} символів.`}
             />
             <SerialTrackingFields
               trackSerialNumber={form.trackSerialNumber}
@@ -933,6 +1006,10 @@ export default function WarehousePage() {
               }
               onWarrantyYears={(warrantyYears) => setForm({ ...form, warrantyYears })}
               onSerialNumbers={(serialNumbers) => setForm({ ...form, serialNumbers })}
+              serialNumberErrors={form.serialNumbers.map((serial, index) =>
+                createValidationAttempted ? lengthError(`Серійний номер ${index + 1}`, serial, 100) : null,
+              )}
+              warrantyYearsError={warrantyYearsError}
             />
           </Stack>
         </DialogContent>
@@ -1018,6 +1095,17 @@ export default function WarehousePage() {
           </Button>
         </DialogActions>
       </Dialog>
+      <Snackbar
+        open={toastMessage != null}
+        autoHideDuration={5000}
+        onClose={() => setToastMessage(null)}
+        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+        sx={{ zIndex: theme.zIndex.snackbar + 1 }}
+      >
+        <Alert severity="error" variant="filled" onClose={() => setToastMessage(null)}>
+          {toastMessage}
+        </Alert>
+      </Snackbar>
       </Stack>
     </>
   )

@@ -45,6 +45,7 @@ import {
 } from '../utils/labels'
 import { useSettings } from '../settings/SettingsContext'
 import AppDialogTitle from '../components/AppDialogTitle'
+import MobileListPagination, { MOBILE_LIST_PAGE_SIZE } from '../components/MobileListPagination'
 import { ProjectStatusChip } from '../components/StatusChips'
 import AddFab from '../components/AddFab'
 import CustomDataEditor, {
@@ -93,6 +94,7 @@ export default function ProjectsPage() {
   const { currency: defaultCurrency } = useSettings()
 
   const [rows, setRows] = useState<ProjectListItem[]>([])
+  const [mobilePage, setMobilePage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('')
@@ -131,8 +133,16 @@ export default function ProjectsPage() {
   }, [searchInput])
 
   useEffect(() => {
+    setMobilePage(1)
     void load()
   }, [statusFilter, search])
+
+  const mobilePageCount = Math.max(1, Math.ceil(rows.length / MOBILE_LIST_PAGE_SIZE))
+  const currentMobilePage = Math.min(mobilePage, mobilePageCount)
+  const mobileRows = rows.slice(
+    (currentMobilePage - 1) * MOBILE_LIST_PAGE_SIZE,
+    currentMobilePage * MOBILE_LIST_PAGE_SIZE,
+  )
 
   const columns: GridColDef<ProjectListItem>[] = [
     {
@@ -365,7 +375,7 @@ export default function ProjectsPage() {
                 <Typography color="text.secondary">Проектів не знайдено</Typography>
               )}
               <AnimatePresence initial={false} mode="popLayout">
-                {rows.map((row) => (
+                {mobileRows.map((row) => (
                   <AnimatedListItem key={row.id} id={row.id}>
                     <SpotlightSurface
                       radius={200}
@@ -395,6 +405,12 @@ export default function ProjectsPage() {
                 ))}
               </AnimatePresence>
             </Stack>
+            <MobileListPagination
+              page={currentMobilePage}
+              pageSize={MOBILE_LIST_PAGE_SIZE}
+              total={rows.length}
+              onChange={setMobilePage}
+            />
           </AnimatedList>
         )
       ) : (
