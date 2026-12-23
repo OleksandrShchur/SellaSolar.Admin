@@ -137,7 +137,8 @@ public record CreateProjectRequest(
     string? CustomerEmail,
     DateTime? StartDate,
     DateTime? EndDate,
-    IReadOnlyList<CustomDataDto>? CustomData);
+    IReadOnlyList<CustomDataDto>? CustomData,
+    string? Currency = null);
 
 public record UpdateProjectRequest(
     string Name,

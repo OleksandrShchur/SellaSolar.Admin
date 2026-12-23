@@ -572,6 +572,7 @@ public class ProjectReportService
         var singleLineCurrency = lineCurrencies.Count == 1 ? lineCurrencies[0] : null;
         var commissionDate = ResolveCommissionDate(project, generatedAt);
         var warrantyEnd = commissionDate.AddYears(installationWarrantyYears);
+        var warrantyLines = BuildWarrantyLines(project, commissionDate);
         var sellerSignatureName = FormatSignatureName(sellerName);
         var customerSignatureName = FormatSignatureName(project.CustomerName);
         var sectionNumber = 1;
@@ -680,21 +681,24 @@ public class ProjectReportService
                     }
 
                     // 4. Serials / warranty
-                    col.Item().PaddingTop(10)
-                        .Element(c => SectionHeader(c, $"{sectionNumber++}. СЕРІЙНІ НОМЕРИ ТА ГАРАНТІЯ", sectionBg));
-
-                    col.Item().PaddingTop(6).Column(warranty =>
+                    if (warrantyLines.Count > 0)
                     {
-                        foreach (var line in BuildWarrantyLines(project, commissionDate))
-                        {
-                            warranty.Item().PaddingTop(2).Text(line).FontSize(8.5f);
-                        }
+                        col.Item().PaddingTop(10)
+                            .Element(c => SectionHeader(c, $"{sectionNumber++}. СЕРІЙНІ НОМЕРИ ТА ГАРАНТІЯ", sectionBg));
 
-                        warranty.Item().PaddingTop(2).Text(
-                                $"Гарантія на монтаж {FormatYears(installationWarrantyYears)}. ({FormatShortDate(commissionDate)} - {FormatShortDate(warrantyEnd)}) " +
-                                $"Введення в експлуатацію СЕС: {FormatCommissionDate(commissionDate)}")
-                            .FontSize(8.5f);
-                    });
+                        col.Item().PaddingTop(6).Column(warranty =>
+                        {
+                            foreach (var line in warrantyLines)
+                            {
+                                warranty.Item().PaddingTop(2).Text(line).FontSize(8.5f);
+                            }
+
+                            warranty.Item().PaddingTop(2).Text(
+                                    $"Гарантія на монтаж {FormatYears(installationWarrantyYears)}. ({FormatShortDate(commissionDate)} - {FormatShortDate(warrantyEnd)}) " +
+                                    $"Введення в експлуатацію СЕС: {FormatCommissionDate(commissionDate)}")
+                                .FontSize(8.5f);
+                        });
+                    }
 
                     // 5. Cost summary & payments
                     col.Item().PaddingTop(10)
@@ -979,9 +983,7 @@ public class ProjectReportService
         foreach (var item in items.OrderBy(i => i.WarehouseItem?.Name ?? i.RequestedName))
         {
             var warehouse = item.WarehouseItem;
-            if (warehouse is null)
-                continue;
-            if (!warehouse.TrackSerialNumber && !warehouse.HasManufacturerWarranty)
+            if (warehouse is null || !warehouse.HasManufacturerWarranty || warehouse.WarrantyYears is not > 0)
                 continue;
 
             var name = warehouse.Name;
@@ -1014,12 +1016,6 @@ public class ProjectReportService
                 var suffix = needed > 1 ? $" {i + 1}" : string.Empty;
                 lines.Add($"Серійний номер {name}{suffix}: {serial}");
             }
-        }
-
-        if (lines.Count == 0)
-        {
-            lines.Add("Серійний номер інвертора: ________________");
-            lines.Add("Серійний номер акумулятора: ________________");
         }
 
         return lines;
