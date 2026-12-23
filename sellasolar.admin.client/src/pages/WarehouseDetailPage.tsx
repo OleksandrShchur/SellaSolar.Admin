@@ -332,7 +332,7 @@ export default function WarehouseDetailPage() {
   }
 
   const lotView = lotViewId == null ? null : (item.lots.find((lot) => lot.lotId === lotViewId) ?? null)
-  const serialUnits = item.units ?? []
+  const serialUnits = (item.units ?? []).filter((unit) => unit.projectStatus !== 'Completed')
   const serialPageSize = isSmUp ? 10 : 5
   const serialPageCount = Math.max(1, Math.ceil(serialUnits.length / serialPageSize))
   const currentSerialPage = Math.min(serialPage, serialPageCount)
@@ -433,7 +433,7 @@ export default function WarehouseDetailPage() {
             {inventoryLabels.serialNumbers}
           </Typography>
           {serialUnits.length === 0 ? (
-            <Typography color="text.secondary">Серійні одиниці з’являться після додавання на склад.</Typography>
+            <Typography color="text.secondary">Немає серійних одиниць для відображення.</Typography>
           ) : (
             <Stack spacing={1}>
               {visibleSerialUnits.map((unit, index) => (
