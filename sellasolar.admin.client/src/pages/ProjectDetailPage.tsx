@@ -77,6 +77,7 @@ import {
 import { useAuth } from '../auth/AuthContext'
 import AppDialogTitle from '../components/AppDialogTitle'
 import ConfirmDialog from '../components/ConfirmDialog'
+import DateField from '../components/DateField'
 import CustomDataEditor, {
   isCustomDataValid,
   normalizeCustomData,
@@ -2550,21 +2551,17 @@ export default function ProjectDetailPage() {
                 alignItems: 'start',
               }}
             >
-              <TextField
-                type="date"
+              <DateField
                 label="Дата початку"
-                InputLabelProps={{ shrink: true }}
                 fullWidth
                 value={editForm.startDate}
-                onChange={(e) => setEditForm({ ...editForm, startDate: e.target.value })}
+                onChange={(value) => setEditForm({ ...editForm, startDate: value })}
               />
-              <TextField
-                type="date"
+              <DateField
                 label="Дата завершення"
-                InputLabelProps={{ shrink: true }}
                 fullWidth
                 value={editForm.endDate}
-                onChange={(e) => setEditForm({ ...editForm, endDate: e.target.value })}
+                onChange={(value) => setEditForm({ ...editForm, endDate: value })}
               />
             </Box>
             <Box
@@ -2998,13 +2995,11 @@ export default function ProjectDetailPage() {
               value={expenseForm.amount}
               onChange={(e) => setExpenseForm({ ...expenseForm, amount: e.target.value })}
             />
-            <TextField
-              type="date"
+            <DateField
               label="Дата"
-              InputLabelProps={{ shrink: true }}
               fullWidth
               value={expenseForm.expenseDate}
-              onChange={(e) => setExpenseForm({ ...expenseForm, expenseDate: e.target.value })}
+              onChange={(value) => setExpenseForm({ ...expenseForm, expenseDate: value })}
             />
             <TextField
               label="Нотатки"
@@ -3089,13 +3084,11 @@ export default function ProjectDetailPage() {
                 onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
               />
             </Stack>
-            <TextField
-              type="date"
+            <DateField
               label="Дата оплати"
-              InputLabelProps={{ shrink: true }}
               fullWidth
               value={paymentForm.paymentDate}
-              onChange={(e) => setPaymentForm({ ...paymentForm, paymentDate: e.target.value })}
+              onChange={(value) => setPaymentForm({ ...paymentForm, paymentDate: value })}
             />
             <TextField
               label="Нотатки"

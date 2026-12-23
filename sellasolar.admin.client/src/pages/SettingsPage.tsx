@@ -555,13 +555,14 @@ export default function SettingsPage() {
       <Dialog
         open={pdfPreviewOpen}
         onClose={handleClosePdfPreview}
+        fullScreen={phoneDialog}
         maxWidth="md"
         fullWidth
         slotProps={{
           paper: {
             sx: {
-              height: { xs: '92dvh', sm: '88dvh' },
-              maxHeight: 820,
+              height: phoneDialog ? '100dvh' : { xs: '92dvh', sm: '88dvh' },
+              maxHeight: phoneDialog ? 'none' : 820,
               display: 'flex',
               flexDirection: 'column',
             },

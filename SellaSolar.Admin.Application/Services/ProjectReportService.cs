@@ -1046,7 +1046,7 @@ public class ProjectReportService
         return today.Date;
     }
 
-    private static string FormatShortDate(DateTime date) => date.ToString("dd.MM.yy", Uk);
+    private static string FormatShortDate(DateTime date) => date.ToString("dd.MM.yyyy", Uk);
 
     private static string FormatCommissionDate(DateTime date)
     {
