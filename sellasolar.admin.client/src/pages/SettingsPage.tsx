@@ -41,7 +41,6 @@ import {
   digitsOnly,
   formatContactPhoneInput,
   getContactPhoneValidationError,
-  inventoryLabels,
 } from '../utils/labels'
 
 const PdfPreview = lazy(() => import('../components/PdfPreview'))
@@ -185,10 +184,7 @@ export default function SettingsPage() {
   const isDirty =
     editSnapshot != null && JSON.stringify(form) !== JSON.stringify(editSnapshot)
   const formValid =
-    SETTINGS_TEXT_FIELDS.every((field) => getFieldError(field) === null) &&
-    Number.isInteger(form.installationWarrantyYears) &&
-    form.installationWarrantyYears >= 1 &&
-    form.installationWarrantyYears <= 50
+    SETTINGS_TEXT_FIELDS.every((field) => getFieldError(field) === null)
   const canSave = isDirty && formValid
 
   const handleRequestClose = () => {
@@ -358,10 +354,6 @@ export default function SettingsPage() {
             <DetailField label="Контактний телефон" value={viewForm.phone} />
             <DetailField label="Контактний e-mail" value={viewForm.email} />
             <DetailField fullWidth label="Юридична та фактична адреса" value={viewForm.address} />
-            <DetailField
-              label={inventoryLabels.installationWarrantyYears}
-              value={`${viewForm.installationWarrantyYears}`}
-            />
           </DetailFieldGrid>
         </Box>
 
@@ -523,21 +515,6 @@ export default function SettingsPage() {
                 rows={2}
                 sx={{ ...fieldHelperSx, gridColumn: '1 / -1' }}
                 {...fieldErrorProps('address')}
-              />
-              <TextField
-                label={inventoryLabels.installationWarrantyYears}
-                type="number"
-                value={form.installationWarrantyYears}
-                onChange={(e) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    installationWarrantyYears: Number(e.target.value),
-                  }))
-                }
-                required
-                size="small"
-                inputProps={{ min: 1, max: 50, step: 1 }}
-                helperText="Однакова для всіх проектів. Початок — дата введення в експлуатацію."
               />
             </Box>
           </Box>
