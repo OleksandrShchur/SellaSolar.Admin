@@ -316,6 +316,31 @@ public class ProjectsController : ControllerBase
         }
     }
 
+    [HttpPut("{id:int}/items/{itemId:int}/serials")]
+    public async Task<ActionResult<ProjectItemDto>> SetItemSerials(
+        int id,
+        int itemId,
+        [FromBody] SetProjectItemSerialsRequest request,
+        CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await _projects.SetItemSerialsAsync(id, itemId, request, ct));
+        }
+        catch (NotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (ValidationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (ConflictException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
+    }
+
     [HttpDelete("{id:int}/items/{itemId:int}")]
     public async Task<IActionResult> RemoveItem(int id, int itemId, CancellationToken ct)
     {
@@ -483,6 +508,65 @@ public class ProjectsController : ControllerBase
         try
         {
             await _projects.RemoveExpenseAsync(id, expenseId, ct);
+            return NoContent();
+        }
+        catch (NotFoundException)
+        {
+            return NotFound();
+        }
+        catch (ValidationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpPost("{id:int}/payments")]
+    public async Task<ActionResult<ProjectPaymentDto>> AddPayment(
+        int id,
+        [FromBody] CreateProjectPaymentRequest request,
+        CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await _projects.AddPaymentAsync(id, request, ct));
+        }
+        catch (NotFoundException)
+        {
+            return NotFound();
+        }
+        catch (ValidationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpPut("{id:int}/payments/{paymentId:int}")]
+    public async Task<ActionResult<ProjectPaymentDto>> UpdatePayment(
+        int id,
+        int paymentId,
+        [FromBody] UpdateProjectPaymentRequest request,
+        CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await _projects.UpdatePaymentAsync(id, paymentId, request, ct));
+        }
+        catch (NotFoundException)
+        {
+            return NotFound();
+        }
+        catch (ValidationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpDelete("{id:int}/payments/{paymentId:int}")]
+    public async Task<IActionResult> DeletePayment(int id, int paymentId, CancellationToken ct)
+    {
+        try
+        {
+            await _projects.RemovePaymentAsync(id, paymentId, ct);
             return NoContent();
         }
         catch (NotFoundException)

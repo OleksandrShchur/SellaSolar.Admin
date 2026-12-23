@@ -199,11 +199,14 @@ public class ProjectService
             .AsNoTracking()
             .Include(p => p.ProjectCustomData)
             .Include(p => p.ProjectItems).ThenInclude(i => i.WarehouseItem)
+                .ThenInclude(w => w!.WarehouseUnits)
+            .Include(p => p.ProjectItems).ThenInclude(i => i.WarehouseUnits)
             .Include(p => p.ProjectItems).ThenInclude(i => i.ProjectItemLotAllocations)
                 .ThenInclude(a => a.WarehouseStockLot)
             .Include(p => p.ProjectWorkers)
             .Include(p => p.ProjectPhotos)
             .Include(p => p.ProjectExpenses)
+            .Include(p => p.ProjectPayments)
             .Include(p => p.ProjectExchangeRates)
             .FirstOrDefaultAsync(p => p.Id == id, ct);
 
@@ -341,6 +344,13 @@ public class ProjectService
         SetProjectItemAllocationsRequest request,
         CancellationToken ct = default) =>
         _materials.SetAllocationsAsync(projectId, projectItemId, request, ct);
+
+    public Task<ProjectItemDto> SetItemSerialsAsync(
+        int projectId,
+        int projectItemId,
+        SetProjectItemSerialsRequest request,
+        CancellationToken ct = default) =>
+        _materials.SetItemSerialsAsync(projectId, projectItemId, request, ct);
 
     public Task RemoveItemAsync(int projectId, int projectItemId, CancellationToken ct = default) =>
         _materials.RemoveItemAsync(projectId, projectItemId, ct);
@@ -566,6 +576,104 @@ public class ProjectService
             entity.UpdatedAt,
             entity.Currency);
 
+    public async Task<ProjectPaymentDto> AddPaymentAsync(
+        int projectId,
+        CreateProjectPaymentRequest request,
+        CancellationToken ct = default)
+    {
+        var project = await _db.Projects.FirstOrDefaultAsync(p => p.Id == projectId, ct)
+            ?? throw new NotFoundException($"Project {projectId} was not found.");
+
+        EnsureProjectOpenForPaymentEdits(project.Status);
+        ValidatePaymentWrite(request.Amount, request.Currency, request.Notes);
+
+        var now = DateTime.UtcNow;
+        var entity = new ProjectPayment
+        {
+            ProjectId = project.Id,
+            Amount = request.Amount,
+            PaymentDate = request.PaymentDate,
+            Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim(),
+            Currency = Currencies.Normalize(request.Currency),
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        _db.ProjectPayments.Add(entity);
+        project.UpdatedAt = now;
+        await _db.SaveChangesAsync(ct);
+        await TryEnsureExchangeRatesAsync(project, ct);
+
+        return MapPayment(entity);
+    }
+
+    public async Task<ProjectPaymentDto> UpdatePaymentAsync(
+        int projectId,
+        int paymentId,
+        UpdateProjectPaymentRequest request,
+        CancellationToken ct = default)
+    {
+        var entity = await _db.ProjectPayments
+            .Include(p => p.Project)
+            .FirstOrDefaultAsync(p => p.Id == paymentId && p.ProjectId == projectId, ct)
+            ?? throw new NotFoundException($"Payment {paymentId} was not found.");
+
+        EnsureProjectOpenForPaymentEdits(entity.Project.Status);
+        ValidatePaymentWrite(request.Amount, request.Currency, request.Notes);
+
+        var now = DateTime.UtcNow;
+        entity.Amount = request.Amount;
+        entity.PaymentDate = request.PaymentDate;
+        entity.Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
+        entity.Currency = Currencies.Normalize(request.Currency);
+        entity.UpdatedAt = now;
+        entity.Project.UpdatedAt = now;
+
+        await _db.SaveChangesAsync(ct);
+        await TryEnsureExchangeRatesAsync(entity.Project, ct);
+        return MapPayment(entity);
+    }
+
+    public async Task RemovePaymentAsync(int projectId, int paymentId, CancellationToken ct = default)
+    {
+        var entity = await _db.ProjectPayments
+            .Include(p => p.Project)
+            .FirstOrDefaultAsync(p => p.Id == paymentId && p.ProjectId == projectId, ct)
+            ?? throw new NotFoundException($"Payment {paymentId} was not found.");
+
+        EnsureProjectOpenForPaymentEdits(entity.Project.Status);
+
+        entity.Project.UpdatedAt = DateTime.UtcNow;
+        _db.ProjectPayments.Remove(entity);
+        await _db.SaveChangesAsync(ct);
+    }
+
+    private static void EnsureProjectOpenForPaymentEdits(string status)
+    {
+        if (!ProjectStatuses.IsOpen(status))
+            throw new ValidationException("Оплати та аванси можна змінювати лише для активних проектів.");
+    }
+
+    private static void ValidatePaymentWrite(decimal amount, string? currency, string? notes)
+    {
+        if (amount <= 0)
+            throw new ValidationException("Сума оплати повинна бути більшою за нуль.");
+        if (!Currencies.IsSupported(currency))
+            throw new ValidationException("Валюта оплати: UAH, USD або EUR.");
+        if (notes is not null && notes.Trim().Length > 500)
+            throw new ValidationException("Нотатка не може перевищувати 500 символів.");
+    }
+
+    private static ProjectPaymentDto MapPayment(ProjectPayment entity) =>
+        new(
+            entity.Id,
+            entity.Amount,
+            entity.PaymentDate,
+            entity.Notes,
+            entity.CreatedAt,
+            entity.UpdatedAt,
+            entity.Currency);
+
     private static void ValidateProjectWrite(
         string name,
         string address,
@@ -635,7 +743,8 @@ public class ProjectService
                 .OrderByDescending(p => p.UploadedAt)
                 .Select(p => new ProjectPhotoDto(p.Id, p.FilePathOrUrl, p.Caption, p.UploadedAt))
                 .ToList(),
-            Array.Empty<ProjectExpenseDto>());
+            Array.Empty<ProjectExpenseDto>(),
+            Array.Empty<ProjectPaymentDto>());
     }
 
     private static ProjectItemDto MapWorkerItem(ProjectItem i)
@@ -770,6 +879,11 @@ public class ProjectService
                 .OrderByDescending(e => e.ExpenseDate ?? e.CreatedAt)
                 .ThenByDescending(e => e.Id)
                 .Select(MapExpense)
+                .ToList(),
+            project.ProjectPayments
+                .OrderByDescending(p => p.PaymentDate ?? p.CreatedAt)
+                .ThenByDescending(p => p.Id)
+                .Select(MapPayment)
                 .ToList());
     }
 }

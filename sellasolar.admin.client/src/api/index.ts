@@ -9,6 +9,7 @@ import type {
   ProjectExpense,
   ProjectItem,
   ProjectListItem,
+  ProjectPayment,
   ProjectPhoto,
   ProjectReportReadiness,
   ProjectStatus,
@@ -102,6 +103,7 @@ export const projectsApi = {
           requestedName: string
           requestedCategory: string
           requestedUnit: string
+          currency: string
         },
   ) => apiSend<ProjectItem>(`/api/projects/${id}/items`, 'POST', body),
   updateItem: (id: number, itemId: number, quantityNeeded: number) =>
@@ -112,6 +114,11 @@ export const projectsApi = {
     allocations: { warehouseStockLotId: number; quantity: number }[],
   ) =>
     apiSend<ProjectItem>(`/api/projects/${id}/items/${itemId}/allocations`, 'PUT', { allocations }),
+  setItemSerials: (
+    id: number,
+    itemId: number,
+    units: { unitId: number; serialNumber?: string | null }[],
+  ) => apiSend<ProjectItem>(`/api/projects/${id}/items/${itemId}/serials`, 'PUT', { units }),
   removeItem: (id: number, itemId: number) =>
     apiSend<void>(`/api/projects/${id}/items/${itemId}`, 'DELETE'),
   assignWorker: (id: number, userId: string, roleOnProject?: string) =>
@@ -149,6 +156,27 @@ export const projectsApi = {
   ) => apiSend<ProjectExpense>(`/api/projects/${id}/expenses/${expenseId}`, 'PUT', body),
   removeExpense: (id: number, expenseId: number) =>
     apiSend<void>(`/api/projects/${id}/expenses/${expenseId}`, 'DELETE'),
+  addPayment: (
+    id: number,
+    body: {
+      amount: number
+      paymentDate?: string | null
+      notes?: string | null
+      currency: string
+    },
+  ) => apiSend<ProjectPayment>(`/api/projects/${id}/payments`, 'POST', body),
+  updatePayment: (
+    id: number,
+    paymentId: number,
+    body: {
+      amount: number
+      paymentDate?: string | null
+      notes?: string | null
+      currency: string
+    },
+  ) => apiSend<ProjectPayment>(`/api/projects/${id}/payments/${paymentId}`, 'PUT', body),
+  removePayment: (id: number, paymentId: number) =>
+    apiSend<void>(`/api/projects/${id}/payments/${paymentId}`, 'DELETE'),
   reportReadiness: (id: number) =>
     apiGet<ProjectReportReadiness>(`/api/projects/${id}/report/readiness`),
   generateReport: (id: number) => apiGetBlob(`/api/projects/${id}/report`),
@@ -203,8 +231,11 @@ export const warehouseApi = {
       receivedAt?: string | null
       allocateToProjectItemId?: number | null
       allocateQuantity?: number | null
+      serialNumbers?: (string | null)[]
     },
   ) => apiSend<WarehouseItemDetail>(`/api/warehouse-items/${id}/receive`, 'POST', body),
+  updateUnitSerial: (id: number, unitId: number, serialNumber: string | null) =>
+    apiSend<WarehouseItemDetail>(`/api/warehouse-items/${id}/units/${unitId}`, 'PUT', { serialNumber }),
   create: (body: unknown) => apiSend<WarehouseItemDetail>('/api/warehouse-items', 'POST', body),
   update: (id: number, body: unknown) =>
     apiSend<WarehouseItemDetail>(`/api/warehouse-items/${id}`, 'PUT', body),

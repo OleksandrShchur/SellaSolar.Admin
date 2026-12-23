@@ -47,6 +47,7 @@ import type {
   ProjectDetail,
   ProjectExpense,
   ProjectItem,
+  ProjectPayment,
   ProjectPhoto,
   ProjectReportBlockingItem,
   ProjectStatus,
@@ -97,6 +98,7 @@ const PdfPreview = lazy(() => import('../components/PdfPreview'))
 type PendingDelete =
   | { kind: 'item'; item: ProjectItem }
   | { kind: 'expense'; expense: ProjectExpense }
+  | { kind: 'payment'; payment: ProjectPayment }
   | { kind: 'worker'; worker: ProjectWorker }
   | { kind: 'photo'; photo: ProjectPhoto }
 
@@ -495,7 +497,7 @@ export default function ProjectDetailPage() {
 
   const projectTabs = canManageProject ? ADMIN_PROJECT_TABS : WORKER_PROJECT_TABS
   const tabLabels = canManageProject
-    ? ['Основне', 'Матеріали', 'Витрати', 'Працівники', 'Фото']
+    ? ['Основне', 'Матеріали', 'Фінанси', 'Працівники', 'Фото']
     : ['Основне', 'Матеріали', 'Фото']
 
   const [project, setProject] = useState<ProjectDetail | null>(null)
@@ -572,6 +574,10 @@ export default function ProjectDetailPage() {
   const [allocLots, setAllocLots] = useState<WarehouseStockLot[]>([])
   const [allocQtyByLot, setAllocQtyByLot] = useState<Record<number, string>>({})
   const [allocError, setAllocError] = useState<string | null>(null)
+  const [serialItem, setSerialItem] = useState<ProjectItem | null>(null)
+  const [serialRows, setSerialRows] = useState<{ unitId: number; serialNumber: string }[]>([])
+  const [serialError, setSerialError] = useState<string | null>(null)
+  const [serialSaving, setSerialSaving] = useState(false)
 
   const [workerOpen, setWorkerOpen] = useState(false)
   const [workers, setWorkers] = useState<UserListItem[]>([])
@@ -591,6 +597,16 @@ export default function ProjectDetailPage() {
     currency: '' as '' | InventoryCurrency,
   })
   const [expenseSaving, setExpenseSaving] = useState(false)
+
+  const [paymentOpen, setPaymentOpen] = useState(false)
+  const [editingPayment, setEditingPayment] = useState<ProjectPayment | null>(null)
+  const [paymentForm, setPaymentForm] = useState({
+    amount: '',
+    paymentDate: '',
+    notes: '',
+    currency: '' as '' | InventoryCurrency,
+  })
+  const [paymentSaving, setPaymentSaving] = useState(false)
 
   const [reportBlockedOpen, setReportBlockedOpen] = useState(false)
   const [reportBlockedMessage, setReportBlockedMessage] = useState<string | null>(null)
@@ -849,7 +865,7 @@ export default function ProjectDetailPage() {
     setError(null)
     try {
       const updated = await projectsApi.updateCurrency(projectId, currency || null)
-      setProject(updated)
+      if (updated) setProject(updated)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не вдалося зберегти валюту проєкту')
     } finally {
@@ -863,7 +879,7 @@ export default function ProjectDetailPage() {
     setError(null)
     try {
       const updated = await projectsApi.refreshExchangeRates(projectId, true)
-      setProject(updated)
+      if (updated) setProject(updated)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не вдалося оновити курси з Говерли')
     } finally {
@@ -891,7 +907,7 @@ export default function ProjectDetailPage() {
         useManualExchangeRates: true,
         rates,
       })
-      setProject(updated)
+      if (updated) setProject(updated)
       return true
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не вдалося зберегти свій курс')
@@ -909,7 +925,7 @@ export default function ProjectDetailPage() {
       const updated = await projectsApi.setManualExchangeRates(projectId, {
         useManualExchangeRates: enabled,
       })
-      setProject(updated)
+      if (updated) setProject(updated)
     } catch (err) {
       setError(
         err instanceof Error
@@ -1121,6 +1137,46 @@ export default function ProjectDetailPage() {
     }
   }
 
+  const openSerials = (item: ProjectItem) => {
+    const assigned = item.assignedSerials ?? []
+    const available = item.availableSerials ?? []
+    const needed = Math.max(0, Math.trunc(item.quantityFromStock || item.quantityNeeded))
+    const rows = assigned.map((s) => ({
+      unitId: s.unitId,
+      serialNumber: s.serialNumber ?? '',
+    }))
+    for (const unit of available) {
+      if (rows.length >= needed) break
+      if (rows.some((r) => r.unitId === unit.unitId)) continue
+      rows.push({ unitId: unit.unitId, serialNumber: unit.serialNumber ?? '' })
+    }
+    setSerialItem(item)
+    setSerialRows(rows)
+    setSerialError(null)
+  }
+
+  const saveSerials = async () => {
+    if (!serialItem) return
+    setSerialSaving(true)
+    setSerialError(null)
+    try {
+      await projectsApi.setItemSerials(
+        projectId,
+        serialItem.id,
+        serialRows.map((row) => ({
+          unitId: row.unitId,
+          serialNumber: row.serialNumber.trim() || null,
+        })),
+      )
+      setSerialItem(null)
+      await load()
+    } catch (err) {
+      setSerialError(err instanceof Error ? err.message : 'Не вдалося зберегти серійні номери')
+    } finally {
+      setSerialSaving(false)
+    }
+  }
+
   const confirmPendingDelete = async () => {
     if (!pendingDelete) return
     setDeleting(true)
@@ -1130,6 +1186,8 @@ export default function ProjectDetailPage() {
         await projectsApi.removeItem(projectId, pendingDelete.item.id)
       } else if (pendingDelete.kind === 'expense') {
         await projectsApi.removeExpense(projectId, pendingDelete.expense.id)
+      } else if (pendingDelete.kind === 'payment') {
+        await projectsApi.removePayment(projectId, pendingDelete.payment.id)
       } else if (pendingDelete.kind === 'worker') {
         await projectsApi.removeWorker(projectId, pendingDelete.worker.id)
       } else {
@@ -1143,7 +1201,9 @@ export default function ProjectDetailPage() {
           ? err.message
           : pendingDelete.kind === 'expense'
             ? 'Не вдалося видалити витрату'
-            : 'Помилка видалення',
+            : pendingDelete.kind === 'payment'
+              ? 'Не вдалося видалити оплату'
+              : 'Помилка видалення',
       )
     } finally {
       setDeleting(false)
@@ -1206,7 +1266,12 @@ export default function ProjectDetailPage() {
             title: 'Видалити витрату?',
             message: `Видалити витрату «${pendingDelete.expense.category}»?`,
           }
-        : pendingDelete?.kind === 'worker'
+        : pendingDelete?.kind === 'payment'
+          ? {
+              title: 'Видалити оплату?',
+              message: `Видалити оплату ${formatNumber(pendingDelete.payment.amount)} ${getCurrencySymbol(pendingDelete.payment.currency)}?`,
+            }
+          : pendingDelete?.kind === 'worker'
           ? {
               title: 'Прибрати працівника?',
               message: `Прибрати «${pendingDelete.worker.fullName}» з цього проекту?`,
@@ -1313,6 +1378,62 @@ export default function ProjectDetailPage() {
       setError(err instanceof Error ? err.message : 'Не вдалося зберегти витрату')
     } finally {
       setExpenseSaving(false)
+    }
+  }
+
+  const openAddPayment = () => {
+    setEditingPayment(null)
+    setPaymentForm({
+      amount: '',
+      paymentDate: new Date().toISOString().slice(0, 10),
+      notes: '',
+      currency: (project?.currency as InventoryCurrency | null | undefined) ?? '',
+    })
+    setPaymentOpen(true)
+  }
+
+  const openEditPayment = (payment: ProjectPayment) => {
+    setEditingPayment(payment)
+    setPaymentForm({
+      amount: String(payment.amount),
+      paymentDate: payment.paymentDate ? payment.paymentDate.slice(0, 10) : '',
+      notes: payment.notes ?? '',
+      currency: (payment.currency as InventoryCurrency | null | undefined) ?? '',
+    })
+    setPaymentOpen(true)
+  }
+
+  const savePayment = async () => {
+    const amount = Number(paymentForm.amount.replace(',', '.'))
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setError('Сума оплати повинна бути більшою за нуль')
+      return
+    }
+    if (!paymentForm.currency) {
+      setError(inventoryLabels.paymentCurrencyRequired)
+      return
+    }
+    setPaymentSaving(true)
+    setError(null)
+    const body = {
+      amount,
+      paymentDate: paymentForm.paymentDate || null,
+      notes: paymentForm.notes.trim() || null,
+      currency: paymentForm.currency,
+    }
+    try {
+      if (editingPayment) {
+        await projectsApi.updatePayment(projectId, editingPayment.id, body)
+      } else {
+        await projectsApi.addPayment(projectId, body)
+      }
+      setPaymentOpen(false)
+      setEditingPayment(null)
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не вдалося зберегти оплату')
+    } finally {
+      setPaymentSaving(false)
     }
   }
 
@@ -2003,6 +2124,14 @@ export default function ProjectDetailPage() {
                       <Typography variant="body2" mt={0.5}>
                         {inventoryLabels.needed}: {formatNumber(item.quantityNeeded)}
                       </Typography>
+                      {item.trackSerialNumber && (item.assignedSerials?.length ?? 0) > 0 && (
+                        <Typography variant="body2" color="text.secondary" mt={0.5}>
+                          {inventoryLabels.serialNumbers}:{' '}
+                          {item.assignedSerials!
+                            .map((s) => s.serialNumber?.trim() || 'не вказано')
+                            .join(', ')}
+                        </Typography>
+                      )}
                     </Box>
                   )
                 }
@@ -2018,6 +2147,16 @@ export default function ProjectDetailPage() {
                     icon: <EditOutlinedIcon fontSize="small" />,
                     onClick: () => void openEditItem(item),
                   },
+                  ...(item.trackSerialNumber
+                    ? [
+                        {
+                          key: 'serials',
+                          label: inventoryLabels.serialNumbers,
+                          icon: <EditOutlinedIcon fontSize="small" />,
+                          onClick: () => openSerials(item),
+                        } satisfies RowActionItem,
+                      ]
+                    : []),
                   { kind: 'divider', key: 'del-div' },
                   {
                     key: 'delete',
@@ -2101,6 +2240,16 @@ export default function ProjectDetailPage() {
                           </>
                         )}
                       </Typography>
+                      {item.trackSerialNumber && (
+                        <Typography variant="body2" color="text.secondary" mt={0.5}>
+                          {inventoryLabels.serialNumbers}:{' '}
+                          {(item.assignedSerials ?? []).length === 0
+                            ? 'ще не призначено'
+                            : item.assignedSerials!
+                                .map((s) => s.serialNumber?.trim() || 'не вказано')
+                                .join(', ')}
+                        </Typography>
+                      )}
                       {canManage && (showPurchaseHint || showAllocHint) && (
                         <Stack direction="row" spacing={0.75} mt={1} flexWrap="wrap" useFlexGap>
                           {showPurchaseHint && (
@@ -2131,6 +2280,9 @@ export default function ProjectDetailPage() {
                 onAddExpense={openAddExpense}
                 onEditExpense={openEditExpense}
                 onDeleteExpense={(expense) => setPendingDelete({ kind: 'expense', expense })}
+                onAddPayment={openAddPayment}
+                onEditPayment={openEditPayment}
+                onDeletePayment={(payment) => setPendingDelete({ kind: 'payment', payment })}
               />
             </TabPanel>
           )}
@@ -2319,17 +2471,20 @@ export default function ProjectDetailPage() {
           setEditCustomDataErrors(false)
         }}
         fullWidth
-        maxWidth="sm"
+        fullScreen={phoneDialog}
+        maxWidth="md"
+        PaperProps={{ sx: phoneDialogPaperSx }}
       >
         <AppDialogTitle
           onClose={() => {
             setEditOpen(false)
             setEditCustomDataErrors(false)
           }}
+          sx={{ flexShrink: 0 }}
         >
           Редагувати проект
         </AppDialogTitle>
-        <DialogContent>
+        <DialogContent sx={phoneDialogContentSx}>
           <Stack spacing={2} mt={1}>
             <TextField
               label="Назва"
@@ -2351,91 +2506,120 @@ export default function ProjectDetailPage() {
               value={editForm.address}
               onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
             />
-            <FormControl fullWidth>
-              <InputLabel>Статус</InputLabel>
-              <Select
-                label="Статус"
-                value={editForm.status}
-                onChange={(e) => setEditForm({ ...editForm, status: e.target.value as ProjectStatus })}
-              >
-                <MenuItem value="Awaiting">Очікує</MenuItem>
-                <MenuItem value="InProgress">У роботі</MenuItem>
-                {editForm.status === 'Completed' && (
-                  <MenuItem value="Completed">Завершено</MenuItem>
-                )}
-              </Select>
-            </FormControl>
             <TextField
               label="Ім'я клієнта"
               fullWidth
               value={editForm.customerName}
               onChange={(e) => setEditForm({ ...editForm, customerName: e.target.value })}
             />
-            <TextField
-              label="Телефон"
-              fullWidth
-              value={editForm.customerPhone}
-              onChange={(e) =>
-                setEditForm({ ...editForm, customerPhone: applyPhoneInputChange(e.target.value) })
-              }
-              type="tel"
-              inputMode="numeric"
-              autoComplete="tel"
-              placeholder="098 244 11 70"
-              helperText={phoneInputHelperText(editForm.customerPhone)}
-              error={hasInvalidNumericChars(editForm.customerPhone)}
-              inputProps={{ pattern: '[0-9 ]*' }}
-            />
-            <TextField
-              label="Email"
-              fullWidth
-              value={editForm.customerEmail}
-              onChange={(e) => setEditForm({ ...editForm, customerEmail: e.target.value })}
-            />
-            <TextField
-              type="date"
-              label="Дата початку"
-              InputLabelProps={{ shrink: true }}
-              fullWidth
-              value={editForm.startDate}
-              onChange={(e) => setEditForm({ ...editForm, startDate: e.target.value })}
-            />
-            <TextField
-              type="date"
-              label="Дата завершення"
-              InputLabelProps={{ shrink: true }}
-              fullWidth
-              value={editForm.endDate}
-              onChange={(e) => setEditForm({ ...editForm, endDate: e.target.value })}
-            />
-            <FormControl fullWidth disabled={project.status === 'Completed'}>
-              <InputLabel id="project-edit-currency-label">{inventoryLabels.projectCurrency}</InputLabel>
-              <Select
-                labelId="project-edit-currency-label"
-                label={inventoryLabels.projectCurrency}
-                value={editForm.currency}
-                displayEmpty
-                renderValue={renderInventoryCurrencySelectValue}
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
+                gap: 2,
+                alignItems: 'start',
+              }}
+            >
+              <TextField
+                label="Телефон"
+                fullWidth
+                value={editForm.customerPhone}
                 onChange={(e) =>
-                  setEditForm({
-                    ...editForm,
-                    currency: e.target.value as '' | InventoryCurrency,
-                  })
+                  setEditForm({ ...editForm, customerPhone: applyPhoneInputChange(e.target.value) })
                 }
-              >
-                <MenuItem value="">
-                  <em>Не обрано</em>
-                </MenuItem>
-                {INVENTORY_CURRENCIES.map((c) => (
-                  <MenuItem key={c.code} value={c.code}>
-                    {c.label}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-            <Typography variant="caption" color="text.secondary">
-              Необов’язково. Потрібна лише для генерації акту.
-            </Typography>
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel"
+                placeholder="098 244 11 70"
+                helperText={phoneInputHelperText(editForm.customerPhone)}
+                error={hasInvalidNumericChars(editForm.customerPhone)}
+                inputProps={{ pattern: '[0-9 ]*' }}
+              />
+              <TextField
+                label="Email"
+                fullWidth
+                value={editForm.customerEmail}
+                onChange={(e) => setEditForm({ ...editForm, customerEmail: e.target.value })}
+              />
+            </Box>
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
+                gap: 2,
+                alignItems: 'start',
+              }}
+            >
+              <TextField
+                type="date"
+                label="Дата початку"
+                InputLabelProps={{ shrink: true }}
+                fullWidth
+                value={editForm.startDate}
+                onChange={(e) => setEditForm({ ...editForm, startDate: e.target.value })}
+              />
+              <TextField
+                type="date"
+                label="Дата завершення"
+                InputLabelProps={{ shrink: true }}
+                fullWidth
+                value={editForm.endDate}
+                onChange={(e) => setEditForm({ ...editForm, endDate: e.target.value })}
+              />
+            </Box>
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
+                gap: 2,
+                alignItems: 'start',
+              }}
+            >
+              <FormControl fullWidth>
+                <InputLabel>Статус</InputLabel>
+                <Select
+                  label="Статус"
+                  value={editForm.status}
+                  onChange={(e) => setEditForm({ ...editForm, status: e.target.value as ProjectStatus })}
+                >
+                  <MenuItem value="Awaiting">Очікує</MenuItem>
+                  <MenuItem value="InProgress">У роботі</MenuItem>
+                  {editForm.status === 'Completed' && (
+                    <MenuItem value="Completed">Завершено</MenuItem>
+                  )}
+                </Select>
+              </FormControl>
+              <Stack spacing={0.5}>
+                <FormControl fullWidth disabled={project.status === 'Completed'}>
+                  <InputLabel id="project-edit-currency-label">{inventoryLabels.projectCurrency}</InputLabel>
+                  <Select
+                    labelId="project-edit-currency-label"
+                    label={inventoryLabels.projectCurrency}
+                    value={editForm.currency}
+                    displayEmpty
+                    renderValue={renderInventoryCurrencySelectValue}
+                    onChange={(e) =>
+                      setEditForm({
+                        ...editForm,
+                        currency: e.target.value as '' | InventoryCurrency,
+                      })
+                    }
+                  >
+                    <MenuItem value="">
+                      <em>Не обрано</em>
+                    </MenuItem>
+                    {INVENTORY_CURRENCIES.map((c) => (
+                      <MenuItem key={c.code} value={c.code}>
+                        {c.label}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+                <Typography variant="caption" color="text.secondary" sx={{ px: 1.75 }}>
+                  Необов’язково. Потрібна лише для генерації акту.
+                </Typography>
+              </Stack>
+            </Box>
             <CustomDataEditor
               rows={editForm.customData}
               onChange={(customData) => {
@@ -2446,7 +2630,7 @@ export default function ProjectDetailPage() {
             />
           </Stack>
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={{ flexShrink: 0 }}>
           <Button
             variant="text"
             onClick={() => {
@@ -2847,6 +3031,98 @@ export default function ProjectDetailPage() {
         </DialogActions>
       </Dialog>
 
+      <Dialog
+        open={paymentOpen}
+        onClose={() => {
+          if (!paymentSaving) setPaymentOpen(false)
+        }}
+        fullWidth
+        fullScreen={phoneDialog}
+        maxWidth="sm"
+        PaperProps={{ sx: phoneDialogPaperSx }}
+      >
+        <AppDialogTitle
+          onClose={() => {
+            if (!paymentSaving) setPaymentOpen(false)
+          }}
+          closeDisabled={paymentSaving}
+          sx={{ flexShrink: 0 }}
+        >
+          {editingPayment ? inventoryLabels.editPayment : inventoryLabels.addPayment}
+        </AppDialogTitle>
+        <DialogContent sx={phoneDialogContentSx}>
+          <Stack spacing={2} mt={1}>
+            <Stack
+              direction={{ xs: 'column', sm: 'row' }}
+              spacing={2}
+              alignItems={{ sm: 'flex-start' }}
+            >
+              <FormControl fullWidth required>
+                <InputLabel id="payment-currency-label">{inventoryLabels.currency}</InputLabel>
+                <Select
+                  labelId="payment-currency-label"
+                  label={inventoryLabels.currency}
+                  value={paymentForm.currency}
+                  onChange={(e) =>
+                    setPaymentForm({
+                      ...paymentForm,
+                      currency: e.target.value as '' | InventoryCurrency,
+                    })
+                  }
+                >
+                  {INVENTORY_CURRENCIES.map((c) => (
+                    <MenuItem key={c.code} value={c.code}>
+                      {c.label}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+              <TextField
+                label={
+                  paymentForm.currency
+                    ? `Сума (${getCurrencySymbol(paymentForm.currency)})`
+                    : 'Сума'
+                }
+                fullWidth
+                required
+                value={paymentForm.amount}
+                onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
+              />
+            </Stack>
+            <TextField
+              type="date"
+              label="Дата оплати"
+              InputLabelProps={{ shrink: true }}
+              fullWidth
+              value={paymentForm.paymentDate}
+              onChange={(e) => setPaymentForm({ ...paymentForm, paymentDate: e.target.value })}
+            />
+            <TextField
+              label="Нотатки"
+              placeholder="Аванс готівкою, переказ на карту…"
+              multiline
+              minRows={2}
+              fullWidth
+              value={paymentForm.notes}
+              onChange={(e) => setPaymentForm({ ...paymentForm, notes: e.target.value })}
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ flexShrink: 0 }}>
+          <Button variant="text" disabled={paymentSaving} onClick={() => setPaymentOpen(false)}>
+            Скасувати
+          </Button>
+          <Button
+            variant="contained"
+            color="primary"
+            disabled={paymentSaving}
+            onClick={() => void savePayment()}
+          >
+            {paymentSaving ? 'Збереження…' : 'Зберегти'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
       <ConfirmDialog
         open={Boolean(pendingDelete)}
         title={pendingDeleteCopy?.title ?? ''}
@@ -3067,6 +3343,98 @@ export default function ProjectDetailPage() {
               {inventoryLabels.generateReportDownload}
             </Button>
           )}
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(serialItem)}
+        onClose={() => !serialSaving && setSerialItem(null)}
+        fullWidth
+        maxWidth="sm"
+      >
+        <AppDialogTitle onClose={() => setSerialItem(null)} closeDisabled={serialSaving}>
+          {inventoryLabels.serialNumbers}
+        </AppDialogTitle>
+        <DialogContent>
+          <Stack spacing={2} mt={1}>
+            {serialItem && (
+              <Typography variant="body2" color="text.secondary">
+                {serialItem.name}
+              </Typography>
+            )}
+            {serialError && (
+              <Alert severity="error" onClose={() => setSerialError(null)}>
+                {serialError}
+              </Alert>
+            )}
+            {serialRows.length === 0 ? (
+              <Typography color="text.secondary">
+                Спочатку розподіліть цей матеріал по партіях складу.
+              </Typography>
+            ) : (
+              serialRows.map((row, index) => (
+                <Stack key={row.unitId} spacing={1}>
+                  {(serialItem?.availableSerials?.length ?? 0) > 1 && (
+                    <FormControl fullWidth>
+                      <InputLabel id={`serial-unit-${row.unitId}`}>Одиниця {index + 1}</InputLabel>
+                      <Select
+                        labelId={`serial-unit-${row.unitId}`}
+                        label={`Одиниця ${index + 1}`}
+                        value={row.unitId}
+                        onChange={(e) => {
+                          const unitId = Number(e.target.value)
+                          const unit = serialItem?.availableSerials?.find((s) => s.unitId === unitId)
+                          setSerialRows((prev) =>
+                            prev.map((r, i) =>
+                              i === index
+                                ? { unitId, serialNumber: unit?.serialNumber ?? r.serialNumber }
+                                : r,
+                            ),
+                          )
+                        }}
+                      >
+                        {(serialItem?.availableSerials ?? []).map((unit) => (
+                          <MenuItem
+                            key={unit.unitId}
+                            value={unit.unitId}
+                            disabled={serialRows.some(
+                              (r, i) => i !== index && r.unitId === unit.unitId,
+                            )}
+                          >
+                            {unit.serialNumber?.trim() || `Одиниця #${unit.unitId}`}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                    </FormControl>
+                  )}
+                  <TextField
+                    label={`${inventoryLabels.serialNumber} ${index + 1}`}
+                    fullWidth
+                    value={row.serialNumber}
+                    onChange={(e) =>
+                      setSerialRows((prev) =>
+                        prev.map((r, i) =>
+                          i === index ? { ...r, serialNumber: e.target.value } : r,
+                        ),
+                      )
+                    }
+                  />
+                </Stack>
+              ))
+            )}
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button variant="text" onClick={() => setSerialItem(null)} disabled={serialSaving}>
+            Скасувати
+          </Button>
+          <Button
+            variant="contained"
+            onClick={() => void saveSerials()}
+            disabled={serialSaving || serialRows.length === 0}
+          >
+            Зберегти
+          </Button>
         </DialogActions>
       </Dialog>
 

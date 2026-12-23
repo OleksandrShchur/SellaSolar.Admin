@@ -10,10 +10,12 @@ namespace SellaSolar.Admin.Application.Services;
 public class WarehouseService
 {
     private readonly SellaSolarAdminContext _db;
+    private readonly WarehouseSerialService _serials;
 
-    public WarehouseService(SellaSolarAdminContext db)
+    public WarehouseService(SellaSolarAdminContext db, WarehouseSerialService serials)
     {
         _db = db;
+        _serials = serials;
     }
 
     public async Task<IReadOnlyList<WarehouseItemListDto>> GetAllAsync(
@@ -34,7 +36,8 @@ public class WarehouseService
             query = query.Where(w =>
                 w.Name.Contains(term) ||
                 w.Category.Contains(term) ||
-                (w.Supplier != null && w.Supplier.Contains(term)));
+                (w.Supplier != null && w.Supplier.Contains(term)) ||
+                w.WarehouseUnits.Any(u => u.SerialNumber != null && u.SerialNumber.Contains(term)));
         }
 
         var openStatuses = new[] { ProjectStatuses.Awaiting, ProjectStatuses.InProgress };
@@ -162,8 +165,11 @@ public class WarehouseService
         var lotIds = item.WarehouseStockLots.Select(l => l.Id).ToList();
         var reservedByLot = await GetLotReservedOpenAsync(lotIds, excludeProjectItemId: null, ct);
         var projectsByLot = await GetLotOpenProjectsAsync(lotIds, ct);
+        var units = item.TrackSerialNumber
+            ? await _serials.MapUnitsAsync(id, ct)
+            : Array.Empty<WarehouseUnitDto>();
 
-        return MapDetail(item, Available(item.QuantityInStock, reserved), reserved, reservedByLot, projectsByLot);
+        return MapDetail(item, Available(item.QuantityInStock, reserved), reserved, reservedByLot, projectsByLot, units);
     }
 
     public async Task<IReadOnlyList<WarehouseStockLotDto>> GetLotsAsync(int warehouseItemId, CancellationToken ct = default)
@@ -194,8 +200,18 @@ public class WarehouseService
     {
         ValidateCatalog(request.Name, request.Category, request.Unit);
         var currency = RequireCurrency(request.Currency);
+        WarehouseSerialService.ValidateCatalogFlags(
+            request.TrackSerialNumber,
+            request.HasManufacturerWarranty,
+            request.HasManufacturerWarranty ? request.WarrantyYears : null);
         if (request.QuantityInStock < 0)
             throw new ValidationException("Кількість на складі не може бути від’ємною.");
+        if (request.TrackSerialNumber)
+            WarehouseSerialService.RequireWholeQuantity(request.QuantityInStock, "Кількість на складі");
+        WarehouseSerialService.ValidateTrackedQuantityLimit(
+            request.TrackSerialNumber,
+            request.HasManufacturerWarranty,
+            request.QuantityInStock);
         if (request.Price is < 0)
             throw new ValidationException("Закупівельна ціна не може бути від’ємною.");
         if (request.UnitSellPrice is < 0)
@@ -216,14 +232,18 @@ public class WarehouseService
             Supplier = supplier,
             Notes = request.Notes,
             LowStockThreshold = request.LowStockThreshold,
-            Currency = currency
+            Currency = currency,
+            TrackSerialNumber = request.TrackSerialNumber,
+            HasManufacturerWarranty = request.HasManufacturerWarranty,
+            WarrantyYears = request.HasManufacturerWarranty ? request.WarrantyYears : null
         };
 
         _db.WarehouseItems.Add(entity);
 
+        WarehouseStockLot? initialLot = null;
         if (request.QuantityInStock > 0)
         {
-            _db.WarehouseStockLots.Add(new WarehouseStockLot
+            initialLot = new WarehouseStockLot
             {
                 WarehouseItem = entity,
                 UnitCost = request.Price ?? 0m,
@@ -234,10 +254,18 @@ public class WarehouseService
                 Supplier = supplier,
                 Notes = "Початкове додавання на склад",
                 CreatedAt = DateTime.UtcNow
-            });
+            };
+            _db.WarehouseStockLots.Add(initialLot);
         }
 
         await _db.SaveChangesAsync(ct);
+
+        if (initialLot is not null)
+        {
+            await _serials.CreateUnitsForLotAsync(entity, initialLot, request.SerialNumbers, ct);
+            await _db.SaveChangesAsync(ct);
+        }
+
         return (await GetByIdAsync(entity.Id, ct))!;
     }
 
@@ -245,10 +273,15 @@ public class WarehouseService
     {
         ValidateCatalog(request.Name, request.Category, request.Unit);
         var currency = RequireCurrency(request.Currency);
+        WarehouseSerialService.ValidateCatalogFlags(
+            request.TrackSerialNumber,
+            request.HasManufacturerWarranty,
+            request.HasManufacturerWarranty ? request.WarrantyYears : null);
 
         var entity = await _db.WarehouseItems.FirstOrDefaultAsync(w => w.Id == id, ct)
             ?? throw new NotFoundException($"Warehouse item {id} was not found.");
 
+        var wasTracking = entity.TrackSerialNumber;
         entity.Name = request.Name.Trim();
         entity.Category = request.Category.Trim();
         entity.Unit = request.Unit.Trim();
@@ -256,8 +289,18 @@ public class WarehouseService
         entity.Supplier = string.IsNullOrWhiteSpace(request.Supplier) ? null : request.Supplier.Trim();
         entity.Notes = request.Notes;
         entity.LowStockThreshold = request.LowStockThreshold;
+        entity.TrackSerialNumber = request.TrackSerialNumber;
+        entity.HasManufacturerWarranty = request.HasManufacturerWarranty;
+        entity.WarrantyYears = request.HasManufacturerWarranty ? request.WarrantyYears : null;
+
+        if (wasTracking && !request.TrackSerialNumber)
+            await _serials.DisableTrackingAsync(entity, ct);
 
         await _db.SaveChangesAsync(ct);
+
+        if (!wasTracking && request.TrackSerialNumber)
+            await _serials.EnsureUnitsForItemAsync(entity, ct);
+
         return (await GetByIdAsync(id, ct))!;
     }
 
@@ -290,6 +333,12 @@ public class WarehouseService
 
         if (string.IsNullOrWhiteSpace(entity.Currency))
             throw new ValidationException("Спочатку вкажіть валюту позиції складу.");
+        if (entity.TrackSerialNumber)
+            WarehouseSerialService.RequireWholeQuantity(request.Quantity, "Кількість");
+        WarehouseSerialService.ValidateTrackedQuantityLimit(
+            entity.TrackSerialNumber,
+            entity.HasManufacturerWarranty,
+            request.Quantity);
 
         var supplier = string.IsNullOrWhiteSpace(request.Supplier) ? null : request.Supplier.Trim();
         var receivedAt = request.ReceivedAt?.ToUniversalTime() ?? DateTime.UtcNow;
@@ -315,7 +364,20 @@ public class WarehouseService
 
         await _db.SaveChangesAsync(ct);
 
+        await _serials.CreateUnitsForLotAsync(entity, lot, request.SerialNumbers, ct);
+        await _db.SaveChangesAsync(ct);
+
         return ((await GetByIdAsync(warehouseItemId, ct))!, lot.Id);
+    }
+
+    public async Task<WarehouseItemDetailDto> UpdateUnitSerialAsync(
+        int warehouseItemId,
+        int unitId,
+        UpdateWarehouseUnitSerialRequest request,
+        CancellationToken ct = default)
+    {
+        await _serials.UpdateUnitSerialAsync(warehouseItemId, unitId, request.SerialNumber, ct);
+        return (await GetByIdAsync(warehouseItemId, ct))!;
     }
 
     public async Task DeleteAsync(int id, CancellationToken ct = default)
@@ -331,6 +393,8 @@ public class WarehouseService
 
         if (entity.WarehouseStockLots.Any(l => l.QuantityOnHand > 0))
             throw new ConflictException("Неможливо видалити позицію складу з наявними партіями. Спочатку спишіть залишок.");
+
+        await _serials.DeleteUnitsForItemAsync(id, ct);
 
         if (entity.WarehouseStockLots.Count > 0)
             _db.WarehouseStockLots.RemoveRange(entity.WarehouseStockLots);
@@ -407,6 +471,8 @@ public class WarehouseService
             .ToListAsync(ct);
         if (leftoverAllocations.Count > 0)
             _db.ProjectItemLotAllocations.RemoveRange(leftoverAllocations);
+
+        await _serials.DeleteUnitsForLotAsync(lotId, ct);
 
         entity.QuantityInStock = Math.Max(0, entity.QuantityInStock - lot.QuantityOnHand);
         _db.WarehouseStockLots.Remove(lot);
@@ -518,7 +584,10 @@ public class WarehouseService
             item.Currency,
             IsLowStock(item, quantityAvailable),
             usedCount,
-            quantityToOrder);
+            quantityToOrder,
+            item.TrackSerialNumber,
+            item.HasManufacturerWarranty,
+            item.WarrantyYears);
 
     /// <summary>
     /// Recomputes SellFromStock from loaded allocations + lots.
@@ -575,7 +644,8 @@ public class WarehouseService
         decimal quantityAvailable,
         decimal reserved,
         IReadOnlyDictionary<int, decimal> reservedByLot,
-        IReadOnlyDictionary<int, IReadOnlyList<WarehouseLotProjectUsageDto>> projectsByLot) =>
+        IReadOnlyDictionary<int, IReadOnlyList<WarehouseLotProjectUsageDto>> projectsByLot,
+        IReadOnlyList<WarehouseUnitDto> units) =>
         new(
             item.Id,
             item.Name,
@@ -612,5 +682,9 @@ public class WarehouseService
                         pi.QuantityFromStock,
                         NeedsPurchase: pi.QuantityNeeded > maxFromStock);
                 })
-                .ToList());
+                .ToList(),
+            item.TrackSerialNumber,
+            item.HasManufacturerWarranty,
+            item.WarrantyYears,
+            units);
 }

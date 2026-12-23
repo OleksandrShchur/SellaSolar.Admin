@@ -39,9 +39,20 @@ public partial class WarehouseItem
     [StringLength(10)]
     public string? Currency { get; set; }
 
+    /// <summary>When true, each physical piece is tracked as a WarehouseUnit with an optional serial.</summary>
+    public bool TrackSerialNumber { get; set; }
+
+    public bool HasManufacturerWarranty { get; set; }
+
+    /// <summary>Manufacturer warranty length in years. Required when HasManufacturerWarranty is true.</summary>
+    public int? WarrantyYears { get; set; }
+
     [InverseProperty("WarehouseItem")]
     public virtual ICollection<ProjectItem> ProjectItems { get; set; } = new List<ProjectItem>();
 
     [InverseProperty("WarehouseItem")]
     public virtual ICollection<WarehouseStockLot> WarehouseStockLots { get; set; } = new List<WarehouseStockLot>();
+
+    [InverseProperty("WarehouseItem")]
+    public virtual ICollection<WarehouseUnit> WarehouseUnits { get; set; } = new List<WarehouseUnit>();
 }

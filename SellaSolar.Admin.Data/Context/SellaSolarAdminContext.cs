@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
 using SellaSolar.Admin.Data.Entities;
@@ -20,6 +20,8 @@ public partial class SellaSolarAdminContext : DbContext
 
     public virtual DbSet<ProjectExpense> ProjectExpenses { get; set; }
 
+    public virtual DbSet<ProjectPayment> ProjectPayments { get; set; }
+
     public virtual DbSet<ProjectExchangeRate> ProjectExchangeRates { get; set; }
 
     public virtual DbSet<ProjectItem> ProjectItems { get; set; }
@@ -34,6 +36,8 @@ public partial class SellaSolarAdminContext : DbContext
 
     public virtual DbSet<WarehouseStockLot> WarehouseStockLots { get; set; }
 
+    public virtual DbSet<WarehouseUnit> WarehouseUnits { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<AppSetting>(entity =>
@@ -43,6 +47,7 @@ public partial class SellaSolarAdminContext : DbContext
             entity.Property(e => e.BankName).HasDefaultValue("РђРў В«РЈРќР†Р’Р•Р РЎРђР› Р‘РђРќРљВ»", "DF_AppSettings_BankName");
             entity.Property(e => e.CompanyName).HasDefaultValue("SELLA SOLAR", "DF_AppSettings_CompanyName");
             entity.Property(e => e.Currency).HasDefaultValue("USD", "DF_AppSettings_Currency");
+            entity.Property(e => e.InstallationWarrantyYears).HasDefaultValue(1, "DF_AppSettings_InstallationWarrantyYears");
             entity.Property(e => e.Edrpou).HasDefaultValue("3695303673", "DF_AppSettings_Edrpou");
             entity.Property(e => e.Email).HasDefaultValue("sella.solarix@gmail.com", "DF_AppSettings_Email");
             entity.Property(e => e.Iban).HasDefaultValue("UA233220010000026000350064724", "DF_AppSettings_Iban");
@@ -81,6 +86,17 @@ public partial class SellaSolarAdminContext : DbContext
             entity.Property(e => e.Currency).HasMaxLength(10);
 
             entity.HasOne(d => d.Project).WithMany(p => p.ProjectExpenses).HasConstraintName("FK_ProjectExpenses_Projects");
+        });
+
+        modelBuilder.Entity<ProjectPayment>(entity =>
+        {
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_ProjectPayments_CreatedAt");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_ProjectPayments_UpdatedAt");
+            entity.Property(e => e.Currency).HasMaxLength(10);
+
+            entity.HasOne(d => d.Project).WithMany(p => p.ProjectPayments)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_ProjectPayments_Projects");
         });
 
         modelBuilder.Entity<ProjectItem>(entity =>
@@ -128,6 +144,34 @@ public partial class SellaSolarAdminContext : DbContext
             entity.HasOne(d => d.WarehouseItem).WithMany(p => p.WarehouseStockLots)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_WarehouseStockLots_WarehouseItems");
+        });
+
+        modelBuilder.Entity<WarehouseItem>(entity =>
+        {
+            entity.Property(e => e.TrackSerialNumber).HasDefaultValue(false, "DF_WarehouseItems_TrackSerialNumber");
+            entity.Property(e => e.HasManufacturerWarranty).HasDefaultValue(false, "DF_WarehouseItems_HasManufacturerWarranty");
+        });
+
+        modelBuilder.Entity<WarehouseUnit>(entity =>
+        {
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_WarehouseUnits_CreatedAt");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("(sysutcdatetime())", "DF_WarehouseUnits_UpdatedAt");
+
+            entity.HasIndex(e => e.SerialNumber, "UQ_WarehouseUnits_SerialNumber")
+                .IsUnique()
+                .HasFilter("([SerialNumber] IS NOT NULL)");
+
+            entity.HasOne(d => d.WarehouseItem).WithMany(p => p.WarehouseUnits)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_WarehouseUnits_WarehouseItems");
+
+            entity.HasOne(d => d.WarehouseStockLot).WithMany(p => p.WarehouseUnits)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("FK_WarehouseUnits_WarehouseStockLots");
+
+            entity.HasOne(d => d.ProjectItem).WithMany(p => p.WarehouseUnits)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("FK_WarehouseUnits_ProjectItems");
         });
 
         OnModelCreatingPartial(modelBuilder);

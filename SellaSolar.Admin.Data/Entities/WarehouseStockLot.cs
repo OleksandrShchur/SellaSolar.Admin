@@ -38,6 +38,9 @@ public partial class WarehouseStockLot
     [InverseProperty("WarehouseStockLot")]
     public virtual ICollection<ProjectItemLotAllocation> ProjectItemLotAllocations { get; set; } = new List<ProjectItemLotAllocation>();
 
+    [InverseProperty("WarehouseStockLot")]
+    public virtual ICollection<WarehouseUnit> WarehouseUnits { get; set; } = new List<WarehouseUnit>();
+
     [ForeignKey("WarehouseItemId")]
     [InverseProperty("WarehouseStockLots")]
     public virtual WarehouseItem WarehouseItem { get; set; } = null!;

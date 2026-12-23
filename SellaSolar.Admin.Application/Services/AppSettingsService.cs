@@ -48,6 +48,7 @@ public class AppSettingsService
         entity.Address = request.Address.Trim();
         entity.Email = request.Email.Trim();
         entity.Currency = Currencies.Normalize(request.Currency);
+        entity.InstallationWarrantyYears = request.InstallationWarrantyYears;
         entity.UpdatedAt = DateTime.UtcNow;
 
         await _db.SaveChangesAsync(ct);
@@ -72,6 +73,7 @@ public class AppSettingsService
             Address = "селище Товсте, вул.С.Наливайка 67",
             Email = "sella.solarix@gmail.com",
             Currency = "USD",
+            InstallationWarrantyYears = 1,
             UpdatedAt = DateTime.UtcNow
         };
 
@@ -129,6 +131,9 @@ public class AppSettingsService
 
         if (!Currencies.IsSupported(request.Currency))
             throw new ValidationException("Непідтримувана валюта. Дозволені: USD, UAH, EUR.");
+
+        if (request.InstallationWarrantyYears < 1 || request.InstallationWarrantyYears > 50)
+            throw new ValidationException("Гарантія на монтаж має бути від 1 до 50 років.");
     }
 
     private static AppSettingsDto ToDto(AppSetting setting) =>
@@ -143,6 +148,7 @@ public class AppSettingsService
             setting.Address,
             setting.Email,
             setting.Currency,
+            setting.InstallationWarrantyYears <= 0 ? 1 : setting.InstallationWarrantyYears,
             setting.UpdatedAt
         );
 }

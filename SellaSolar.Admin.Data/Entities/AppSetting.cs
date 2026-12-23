@@ -41,5 +41,8 @@ public partial class AppSetting
     [StringLength(10)]
     public string Currency { get; set; } = null!;
 
+    /// <summary>Company installation warranty length in years. Same for every project.</summary>
+    public int InstallationWarrantyYears { get; set; } = 1;
+
     public DateTime UpdatedAt { get; set; }
 }

@@ -11,6 +11,7 @@ public record AppSettingsDto(
     string Address,
     string Email,
     string Currency,
+    int InstallationWarrantyYears,
     DateTime UpdatedAt
 );
 
@@ -24,5 +25,6 @@ public record UpdateAppSettingsRequest(
     string Phone,
     string Address,
     string Email,
-    string Currency
+    string Currency,
+    int InstallationWarrantyYears = 1
 );

@@ -45,6 +45,10 @@ import {
   statusLabel,
 } from '../utils/labels'
 import AddFab from '../components/AddFab'
+import SerialTrackingFields, {
+  MAX_TRACKED_QUANTITY_PER_ADD,
+  resizeSerials,
+} from '../components/SerialTrackingFields'
 import AppDialogTitle from '../components/AppDialogTitle'
 import { surfaceSx, panelPad, nestedCardPad, dataGridSx } from '../components/DetailPanel'
 import { CardListSkeleton } from '../components/PageSkeletons'
@@ -75,6 +79,10 @@ const emptyForm = {
   supplier: '',
   notes: '',
   lowStockThreshold: '',
+  trackSerialNumber: false,
+  hasManufacturerWarranty: false,
+  warrantyYears: '10',
+  serialNumbers: [] as string[],
 }
 
 export default function WarehousePage() {
@@ -227,6 +235,12 @@ export default function WarehousePage() {
     setOpen(true)
   }
 
+  const createQty = Number(form.quantityInStock)
+  const createTrackedLimitExceeded =
+    (form.trackSerialNumber || form.hasManufacturerWarranty) &&
+    Number.isFinite(createQty) &&
+    createQty > MAX_TRACKED_QUANTITY_PER_ADD
+
   const save = async () => {
     setSaving(true)
     setError(null)
@@ -247,6 +261,28 @@ export default function WarehousePage() {
       supplier: form.supplier || null,
       notes: form.notes || null,
       lowStockThreshold: form.lowStockThreshold === '' ? null : Number(form.lowStockThreshold),
+      trackSerialNumber: form.trackSerialNumber,
+      hasManufacturerWarranty: form.hasManufacturerWarranty,
+      warrantyYears: form.hasManufacturerWarranty ? Number(form.warrantyYears) : null,
+      serialNumbers: form.trackSerialNumber ? form.serialNumbers : null,
+    }
+    if (form.trackSerialNumber && qty > 0 && !Number.isInteger(qty)) {
+      setError('Для серійних позицій кількість має бути цілим числом')
+      setSaving(false)
+      return
+    }
+    if ((form.trackSerialNumber || form.hasManufacturerWarranty) && qty > MAX_TRACKED_QUANTITY_PER_ADD) {
+      setError(inventoryLabels.trackedQuantityLimitExceeded)
+      setSaving(false)
+      return
+    }
+    if (form.hasManufacturerWarranty) {
+      const years = Number(form.warrantyYears)
+      if (!Number.isInteger(years) || years < 1 || years > 50) {
+        setError('Вкажіть гарантію виробника від 1 до 50 років')
+        setSaving(false)
+        return
+      }
     }
     if (qty > 0 && form.unitSellPrice === '') {
       setError('Вкажіть ціну продажу для початкової партії')
@@ -298,7 +334,7 @@ export default function WarehousePage() {
 
   const searchField = (sx: object) => (
     <TextField
-      label="Назва або постачальник"
+      label="Назва, постачальник або серійний номер"
       size="small"
       value={searchInput}
       onChange={(e) => setSearchInput(e.target.value)}
@@ -794,8 +830,28 @@ export default function WarehousePage() {
                 required
                 fullWidth
                 value={form.quantityInStock}
-                onChange={(e) => setForm({ ...form, quantityInStock: e.target.value })}
-                helperText="Якщо > 0 — створюється початкова партія"
+                onChange={(e) => {
+                  const quantityInStock = e.target.value
+                  setForm({
+                    ...form,
+                    quantityInStock,
+                    serialNumbers: resizeSerials(form.serialNumbers, Number(quantityInStock)),
+                  })
+                }}
+                inputProps={{
+                  min: 0,
+                  max:
+                    form.trackSerialNumber || form.hasManufacturerWarranty
+                      ? MAX_TRACKED_QUANTITY_PER_ADD
+                      : undefined,
+                  step: 'any',
+                }}
+                error={createTrackedLimitExceeded}
+                helperText={
+                  createTrackedLimitExceeded
+                    ? inventoryLabels.trackedQuantityLimitExceeded
+                    : 'Якщо > 0 — створюється початкова партія'
+                }
               />
               <TextField
                 label="Поріг низького запасу"
@@ -857,6 +913,27 @@ export default function WarehousePage() {
               value={form.notes}
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
             />
+            <SerialTrackingFields
+              trackSerialNumber={form.trackSerialNumber}
+              hasManufacturerWarranty={form.hasManufacturerWarranty}
+              warrantyYears={form.warrantyYears}
+              serialNumbers={form.serialNumbers}
+              quantity={Number(form.quantityInStock)}
+              onTrackSerialNumber={(trackSerialNumber) =>
+                setForm({
+                  ...form,
+                  trackSerialNumber,
+                  serialNumbers: trackSerialNumber
+                    ? resizeSerials(form.serialNumbers, Number(form.quantityInStock))
+                    : [],
+                })
+              }
+              onHasManufacturerWarranty={(hasManufacturerWarranty) =>
+                setForm({ ...form, hasManufacturerWarranty })
+              }
+              onWarrantyYears={(warrantyYears) => setForm({ ...form, warrantyYears })}
+              onSerialNumbers={(serialNumbers) => setForm({ ...form, serialNumbers })}
+            />
           </Stack>
         </DialogContent>
         <DialogActions sx={isXs ? { flexShrink: 0 } : undefined}>
@@ -870,6 +947,7 @@ export default function WarehousePage() {
             disabled={
               saving ||
               !form.currency ||
+              createTrackedLimitExceeded ||
               (form.unitSellPrice !== '' &&
                 form.unitCost !== '' &&
                 Number(form.unitSellPrice) < Number(form.unitCost))
