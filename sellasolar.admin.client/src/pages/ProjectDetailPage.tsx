@@ -3418,7 +3418,17 @@ export default function ProjectDetailPage() {
         open={Boolean(serialItem)}
         onClose={() => !serialSaving && setSerialItem(null)}
         fullWidth
+        fullScreen={isMobile}
         maxWidth="sm"
+        PaperProps={{
+          sx: {
+            display: 'flex',
+            flexDirection: 'column',
+            height: isMobile ? '100%' : undefined,
+            maxHeight: isMobile ? '100%' : undefined,
+            overflow: 'hidden',
+          },
+        }}
       >
         <AppDialogTitle onClose={() => setSerialItem(null)} closeDisabled={serialSaving}>
           {inventoryLabels.serialNumbers}
