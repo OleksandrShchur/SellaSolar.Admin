@@ -308,6 +308,9 @@ public class WarehouseSerialService
             ?? throw new NotFoundException($"Warehouse unit {unitId} was not found.");
 
         var serial = NormalizeSerial(serialNumber);
+        if (!string.IsNullOrWhiteSpace(unit.SerialNumber) && serial is null)
+            throw new ValidationException("Встановлений серійний номер не можна очистити. Вкажіть новий номер або скасуйте зміни.");
+
         await EnsureSerialsAvailableAsync([serial], unit.Id, ct);
         unit.SerialNumber = serial;
         unit.UpdatedAt = DateTime.UtcNow;

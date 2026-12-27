@@ -464,15 +464,30 @@ public class ProjectReportService
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var rateLines = rateRows
-            .Where(r => usedFrom.Contains(Currencies.Normalize(r.FromCurrency)))
-            .OrderBy(r => r.FromCurrency)
-            .Select(r => new ReportRateLine(
-                Currencies.Normalize(r.FromCurrency),
-                projectCurrency,
-                r.Rate,
-                r.RateDate))
-            .ToList();
+        var allowedRatePairs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "USD:EUR",
+            "USD:UAH",
+            "EUR:USD",
+            "EUR:UAH"
+        };
+        var rateLines = new List<ReportRateLine>();
+        foreach (var row in rateRows
+                     .Where(r => usedFrom.Contains(Currencies.Normalize(r.FromCurrency)))
+                     .OrderBy(r => r.FromCurrency))
+        {
+            var from = Currencies.Normalize(row.FromCurrency);
+            var directPair = $"{from}:{projectCurrency}";
+            if (allowedRatePairs.Contains(directPair))
+            {
+                rateLines.Add(new ReportRateLine(from, projectCurrency, row.Rate, row.RateDate));
+                continue;
+            }
+
+            var inversePair = $"{projectCurrency}:{from}";
+            if (row.Rate > 0 && allowedRatePairs.Contains(inversePair))
+                rateLines.Add(new ReportRateLine(projectCurrency, from, 1m / row.Rate, row.RateDate));
+        }
 
         var same = lines.Count == 0
             || lines.All(l =>

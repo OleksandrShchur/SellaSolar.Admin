@@ -302,6 +302,30 @@ function neededRateCurrencies(project: ProjectDetail): string[] {
   return [...codes].sort()
 }
 
+function displayedRatePair(fromCurrency: string, toCurrency: string) {
+  const from = fromCurrency.trim().toUpperCase()
+  const to = toCurrency.trim().toUpperCase()
+  const allowed = new Set(['USD:EUR', 'USD:UAH', 'EUR:USD', 'EUR:UAH'])
+  if (allowed.has(`${from}:${to}`)) return { from, to, inverted: false }
+  if (allowed.has(`${to}:${from}`)) return { from: to, to: from, inverted: true }
+  return null
+}
+
+function displayedRates(project: ProjectDetail) {
+  return (project.exchangeRates ?? [])
+    .flatMap((rate) => {
+      const pair = displayedRatePair(rate.fromCurrency, project.currency ?? '')
+      if (!pair || rate.rate <= 0) return []
+      return [{
+        fromCurrency: pair.from,
+        toCurrency: pair.to,
+        rate: pair.inverted ? 1 / rate.rate : rate.rate,
+        rateDate: rate.rateDate,
+      }]
+    })
+    .sort((a, b) => `${a.fromCurrency}:${a.toCurrency}`.localeCompare(`${b.fromCurrency}:${b.toCurrency}`))
+}
+
 function formatRateInput(rate: number): string {
   return new Intl.NumberFormat('uk-UA', {
     minimumFractionDigits: 2,
@@ -324,7 +348,11 @@ function draftsFromProject(project: ProjectDetail): Record<string, string> {
     const rate = (project.exchangeRates ?? []).find(
       (row) => row.fromCurrency.trim().toUpperCase() === code,
     )
-    drafts[code] = rate ? formatRateInput(rate.rate) : ''
+    const pair = displayedRatePair(code, project.currency ?? '')
+    const displayRate = rate && rate.rate > 0 && pair
+      ? (pair.inverted ? 1 / rate.rate : rate.rate)
+      : null
+    drafts[code] = displayRate ? formatRateInput(displayRate) : ''
   }
   return drafts
 }
@@ -898,11 +926,12 @@ export default function ProjectDetailPage() {
     const rates: { fromCurrency: string; rate: number }[] = []
     for (const code of codes) {
       const parsed = parseRateInput(rateDrafts[code] ?? '')
-      if (parsed == null) {
+      const pair = displayedRatePair(code, current.currency ?? '')
+      if (parsed == null || !pair) {
         setError(inventoryLabels.ownExchangeRateInvalid)
         return false
       }
-      rates.push({ fromCurrency: code, rate: parsed })
+      rates.push({ fromCurrency: code, rate: pair.inverted ? 1 / parsed : parsed })
     }
 
     setRatesSaving(true)
@@ -1948,7 +1977,9 @@ export default function ProjectDetailPage() {
                                 const saved = (project.exchangeRates ?? []).find(
                                   (row) => row.fromCurrency.trim().toUpperCase() === code,
                                 )
+                                const pair = displayedRatePair(code, project.currency ?? '')
                                 const sharedDate = ratesAsOfLabel(project)
+                                if (!pair) return null
                                 return (
                                   <Box key={code} sx={{ minWidth: 0 }}>
                                     <Typography
@@ -1960,7 +1991,7 @@ export default function ProjectDetailPage() {
                                         lineHeight: 1.35,
                                       }}
                                     >
-                                      1 {code} → {project.currency}
+                                      1 {pair.from} =
                                     </Typography>
                                     <TextField
                                       fullWidth
@@ -1974,7 +2005,7 @@ export default function ProjectDetailPage() {
                                       }
                                       inputMode="decimal"
                                       inputProps={{
-                                        'aria-label': `1 ${code} → ${project.currency}`,
+                                        'aria-label': `1 ${pair.from} = ${pair.to}`,
                                       }}
                                       helperText={
                                         !saved
@@ -1986,7 +2017,7 @@ export default function ProjectDetailPage() {
                                       InputProps={{
                                         endAdornment: (
                                           <InputAdornment position="end">
-                                            {getCurrencySymbol(project.currency)}
+                                            {pair.to}
                                           </InputAdornment>
                                         ),
                                       }}
@@ -2004,7 +2035,7 @@ export default function ProjectDetailPage() {
                               })}
                             </Box>
                           )
-                        ) : (project.exchangeRates ?? []).length === 0 ? (
+                        ) : displayedRates(project).length === 0 ? (
                           <Typography variant="body2" sx={{ color: brandColors.textSecondary }}>
                             {inventoryLabels.noExchangeRates}
                           </Typography>
@@ -2016,36 +2047,19 @@ export default function ProjectDetailPage() {
                               gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
                             }}
                           >
-                            {[...(project.exchangeRates ?? [])]
-                              .sort((a, b) => a.fromCurrency.localeCompare(b.fromCurrency))
-                              .map((rate) => (
+                            {displayedRates(project).map((rate) => (
                               <Box key={rate.fromCurrency} sx={{ minWidth: 0 }}>
                                 <Typography
                                   sx={{
                                     mb: 0.5,
-                                    color: brandColors.textMuted,
-                                    fontWeight: 600,
-                                    fontSize: '0.8125rem',
-                                    lineHeight: 1.35,
-                                  }}
-                                >
-                                  1 {rate.fromCurrency} → {project.currency}
-                                </Typography>
-                                <Typography
-                                  sx={{
+                                    color: brandColors.slateInk,
                                     fontWeight: 700,
                                     fontSize: '0.9875rem',
-                                    color: brandColors.slateInk,
+                                    lineHeight: 1.35,
                                     fontVariantNumeric: 'tabular-nums',
                                   }}
                                 >
-                                  {formatRateDisplay(rate.rate)}{' '}
-                                  <Box
-                                    component="span"
-                                    sx={{ color: brandColors.textMuted, fontWeight: 600 }}
-                                  >
-                                    {getCurrencySymbol(project.currency)}
-                                  </Box>
+                                  1 {rate.fromCurrency} = {formatRateDisplay(rate.rate)} {rate.toCurrency}
                                 </Typography>
                                 {!ratesAsOfLabel(project) && (
                                   <Typography

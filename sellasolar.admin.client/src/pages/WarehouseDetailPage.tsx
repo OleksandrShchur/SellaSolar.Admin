@@ -104,7 +104,11 @@ export default function WarehouseDetailPage() {
   useEffect(() => {
     setLotSerialPage(1)
   }, [lotViewId, isSmUp])
-  const [unitEdit, setUnitEdit] = useState<{ id: number; serialNumber: string } | null>(null)
+  const [unitEdit, setUnitEdit] = useState<{
+    id: number
+    serialNumber: string
+    originalSerialNumber: string
+  } | null>(null)
 
   const load = async () => {
     setError(null)
@@ -921,50 +925,69 @@ export default function WarehouseDetailPage() {
                   {lotSerialUnits.length === 0 ? (
                     <Typography color="text.secondary">&#8212;</Typography>
                   ) : (
-                    <Stack spacing={1}>
-                      {visibleLotSerialUnits.map((unit, index) => (
-                        <Stack
-                          key={unit.id}
-                          direction="row"
-                          spacing={1}
-                          alignItems="center"
-                          justifyContent="space-between"
-                          sx={{
-                            pb: 1,
-                            borderBottom: index < visibleLotSerialUnits.length - 1 ? '1px solid' : 'none',
-                            borderColor: 'divider',
-                          }}
-                        >
-                          <Box sx={{ minWidth: 0, flex: 1 }}>
-                            <Typography fontWeight={700}>
-                              {unit.serialNumber?.trim() || `${inventoryLabels.serialNumber} ${lotSerialPageStart + index + 1}`}
-                            </Typography>
-                            <Typography variant="body2" color="text.secondary">
-                              {unit.projectName || inventoryLabels.onHand}
-                            </Typography>
-                          </Box>
-                          <RowActionsMenu
-                            items={[
-                              ...(unit.projectId
-                                ? [
-                                    {
-                                      key: 'view-project',
-                                      label: 'Переглянути',
-                                      icon: <VisibilityOutlinedIcon fontSize="small" />,
-                                      onClick: () => navigate(`/projects/${unit.projectId}`),
-                                    },
-                                  ]
-                                : []),
-                              {
-                                key: 'edit-serial',
-                                label: unit.serialNumber ? 'Змінити' : 'Вказати',
-                                onClick: () =>
-                                  setUnitEdit({ id: unit.id, serialNumber: unit.serialNumber ?? '' }),
-                              },
-                            ]}
-                          />
-                        </Stack>
-                      ))}
+                    <Stack spacing={0.5}>
+                      {visibleLotSerialUnits.map((unit, index) => {
+                        const missingSerial = !unit.serialNumber?.trim()
+                        return (
+                          <Stack
+                            key={unit.id}
+                            direction="row"
+                            spacing={1}
+                            alignItems="center"
+                            justifyContent="space-between"
+                            sx={{
+                              p: missingSerial ? 0.75 : 0,
+                              py: missingSerial ? 0.75 : 0.5,
+                              border: missingSerial ? '1px solid rgba(237, 108, 2, 0.45)' : 'none',
+                              borderBottom: missingSerial
+                                ? undefined
+                                : index < visibleLotSerialUnits.length - 1
+                                  ? '1px solid rgba(21, 18, 14, 0.12)'
+                                  : 'none',
+                              borderRadius: missingSerial ? 1 : 0,
+                              bgcolor: missingSerial ? 'rgba(237, 108, 2, 0.08)' : 'transparent',
+                            }}
+                          >
+                            <Box sx={{ minWidth: 0, flex: 1 }}>
+                              <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+                                <Typography fontWeight={700} color={missingSerial ? 'warning.dark' : undefined}>
+                                  {unit.serialNumber?.trim() || `№ ${lotSerialPageStart + index + 1}`}
+                                </Typography>
+                                {missingSerial && (
+                                  <Chip size="small" color="warning" label="Не вказано" />
+                                )}
+                              </Stack>
+                              <Typography variant="body2" color="text.secondary">
+                                {unit.projectName || inventoryLabels.onHand}
+                              </Typography>
+                            </Box>
+                            <RowActionsMenu
+                              items={[
+                                ...(unit.projectId
+                                  ? [
+                                      {
+                                        key: 'view-project',
+                                        label: 'Переглянути',
+                                        icon: <VisibilityOutlinedIcon fontSize="small" />,
+                                        onClick: () => navigate(`/projects/${unit.projectId}`),
+                                      },
+                                    ]
+                                  : []),
+                                {
+                                  key: 'edit-serial',
+                                  label: unit.serialNumber ? 'Змінити' : 'Вказати',
+                                  onClick: () =>
+                                    setUnitEdit({
+                                      id: unit.id,
+                                      serialNumber: unit.serialNumber ?? '',
+                                      originalSerialNumber: unit.serialNumber ?? '',
+                                    }),
+                                },
+                              ]}
+                            />
+                          </Stack>
+                        )
+                      })}
                     </Stack>
                   )}
                   {lotSerialUnits.length > lotSerialPageSize && (
@@ -1067,6 +1090,14 @@ export default function WarehouseDetailPage() {
             fullWidth
             sx={{ mt: 1 }}
             value={unitEdit?.serialNumber ?? ''}
+            error={Boolean(
+              unitEdit?.originalSerialNumber.trim() && !unitEdit.serialNumber.trim(),
+            )}
+            helperText={
+              unitEdit?.originalSerialNumber.trim() && !unitEdit.serialNumber.trim()
+                ? 'Вкажіть серійний номер або скасуйте зміни.'
+                : undefined
+            }
             onChange={(e) =>
               setUnitEdit((prev) => (prev ? { ...prev, serialNumber: e.target.value } : prev))
             }
@@ -1078,7 +1109,11 @@ export default function WarehouseDetailPage() {
           </Button>
           <Button
             variant="contained"
-            disabled={saving || !unitEdit}
+            disabled={
+              saving ||
+              !unitEdit ||
+              Boolean(unitEdit.originalSerialNumber.trim() && !unitEdit.serialNumber.trim())
+            }
             onClick={() => {
               if (!unitEdit) return
               void (async () => {
