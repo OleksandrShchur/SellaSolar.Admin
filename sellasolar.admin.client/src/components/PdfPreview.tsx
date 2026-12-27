@@ -24,6 +24,8 @@ type Props = {
   minHeight?: number
   /** When true, fill the parent instead of using a fixed max height. */
   fill?: boolean
+  /** Keep the scroll bar visible so users can see and reach the end of long previews. */
+  showScrollbar?: boolean
   errorMessage?: string
   loadingLabel?: string
 }
@@ -33,6 +35,7 @@ export default function PdfPreview({
   title = 'PDF',
   minHeight = 360,
   fill = false,
+  showScrollbar = false,
   errorMessage = 'Не вдалося відкрити попередній перегляд',
   loadingLabel = 'Завантаження…',
 }: Props) {
@@ -78,7 +81,7 @@ export default function PdfPreview({
         bgcolor: 'background.default',
         overflow: 'auto',
         p: { xs: 1, sm: 1.5 },
-        ...hideScrollbarSx,
+        ...(showScrollbar ? {} : hideScrollbarSx),
         ...(fill
           ? { flex: 1, minHeight: 0, height: '100%' }
           : { maxHeight: { xs: 'min(70dvh, 640px)', sm: 640 } }),

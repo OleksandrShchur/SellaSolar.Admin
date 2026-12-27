@@ -198,7 +198,7 @@ public class WarehouseService
 
     public async Task<WarehouseItemDetailDto> CreateAsync(CreateWarehouseItemRequest request, CancellationToken ct = default)
     {
-        ValidateCatalog(request.Name, request.Category, request.Unit);
+        ValidateCatalog(request.Name, request.Category, request.Unit, request.Supplier, request.Notes);
         var currency = RequireCurrency(request.Currency);
         WarehouseSerialService.ValidateCatalogFlags(
             request.TrackSerialNumber,
@@ -271,7 +271,7 @@ public class WarehouseService
 
     public async Task<WarehouseItemDetailDto> UpdateAsync(int id, UpdateWarehouseItemRequest request, CancellationToken ct = default)
     {
-        ValidateCatalog(request.Name, request.Category, request.Unit);
+        ValidateCatalog(request.Name, request.Category, request.Unit, request.Supplier, request.Notes);
         var currency = RequireCurrency(request.Currency);
         WarehouseSerialService.ValidateCatalogFlags(
             request.TrackSerialNumber,
@@ -543,14 +543,29 @@ public class WarehouseService
                     .ToList());
     }
 
-    private static void ValidateCatalog(string name, string category, string unit)
+    private static void ValidateCatalog(
+        string name,
+        string category,
+        string unit,
+        string? supplier,
+        string? notes)
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ValidationException("Назва обов’язкова.");
+        if (name.Length > 200)
+            throw new ValidationException("Назва не може перевищувати 200 символів.");
         if (string.IsNullOrWhiteSpace(category))
             throw new ValidationException("Категорія обов’язкова.");
+        if (category.Length > 100)
+            throw new ValidationException("Категорія не може перевищувати 100 символів.");
         if (string.IsNullOrWhiteSpace(unit))
             throw new ValidationException("Одиниця виміру обов’язкова.");
+        if (unit.Length > 50)
+            throw new ValidationException("Одиниця виміру не може перевищувати 50 символів.");
+        if (supplier?.Length > 200)
+            throw new ValidationException("Постачальник не може перевищувати 200 символів.");
+        if (notes?.Length > 2000)
+            throw new ValidationException("Примітки не можуть перевищувати 2000 символів.");
     }
 
     internal static string RequireCurrency(string? currency)

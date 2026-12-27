@@ -12,6 +12,8 @@ type SerialTrackingFieldsProps = {
   onWarrantyYears: (value: string) => void
   onSerialNumbers: (value: string[]) => void
   showSerialInputs?: boolean
+  serialNumberErrors?: Array<string | null>
+  warrantyYearsError?: string | null
 }
 
 export const MAX_TRACKED_QUANTITY_PER_ADD = 10
@@ -35,6 +37,8 @@ export default function SerialTrackingFields({
   onWarrantyYears,
   onSerialNumbers,
   showSerialInputs = true,
+  serialNumberErrors = [],
+  warrantyYearsError = null,
 }: SerialTrackingFieldsProps) {
   const wholeQty = Number.isInteger(quantity) && quantity > 0
   const exceedsMaxQty = Number.isFinite(quantity) && quantity > MAX_TRACKED_QUANTITY_PER_ADD
@@ -64,19 +68,24 @@ export default function SerialTrackingFields({
               Для серійних позицій кількість має бути цілим числом.
             </Typography>
           ) : (
-            serialNumbers.map((value, index) => (
-              <TextField
-                key={index}
-                label={`${inventoryLabels.serialNumber} ${index + 1}`}
-                fullWidth
-                value={value}
-                onChange={(e) => {
-                  const next = [...serialNumbers]
-                  next[index] = e.target.value
-                  onSerialNumbers(next)
-                }}
-              />
-            ))
+            serialNumbers.map((value, index) => {
+              const error = serialNumberErrors[index] ?? null
+              return (
+                <TextField
+                  key={index}
+                  label={`${inventoryLabels.serialNumber} ${index + 1}`}
+                  fullWidth
+                  value={value}
+                  onChange={(e) => {
+                    const next = [...serialNumbers]
+                    next[index] = e.target.value
+                    onSerialNumbers(next)
+                  }}
+                  error={!!error}
+                  helperText={error || 'До 100 символів.'}
+                />
+              )
+            })
           )}
         </Stack>
       )}
@@ -98,6 +107,8 @@ export default function SerialTrackingFields({
           value={warrantyYears}
           onChange={(e) => onWarrantyYears(e.target.value)}
           inputProps={{ min: 1, max: 50, step: 1 }}
+          error={!!warrantyYearsError}
+          helperText={warrantyYearsError || 'Від 1 до 50 років.'}
         />
       )}
     </Stack>

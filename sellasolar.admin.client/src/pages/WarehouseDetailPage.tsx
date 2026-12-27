@@ -13,6 +13,7 @@ import {
   IconButton,
   InputLabel,
   MenuItem,
+  Pagination,
   Select,
   Snackbar,
   Stack,
@@ -78,6 +79,7 @@ export default function WarehouseDetailPage() {
   const [itemDeleteOpen, setItemDeleteOpen] = useState(false)
   const [deletingItem, setDeletingItem] = useState(false)
   const [currencyChangeOpen, setCurrencyChangeOpen] = useState(false)
+  const [lotSerialPage, setLotSerialPage] = useState(1)
   const [form, setForm] = useState({
     name: '',
     category: '',
@@ -98,6 +100,10 @@ export default function WarehouseDetailPage() {
     notes: '',
     serialNumbers: [''] as string[],
   })
+
+  useEffect(() => {
+    setLotSerialPage(1)
+  }, [lotViewId, isSmUp])
   const [unitEdit, setUnitEdit] = useState<{ id: number; serialNumber: string } | null>(null)
 
   const load = async () => {
@@ -326,6 +332,19 @@ export default function WarehouseDetailPage() {
   }
 
   const lotView = lotViewId == null ? null : (item.lots.find((lot) => lot.lotId === lotViewId) ?? null)
+  const lotSerialUnits = lotView
+    ? (item.units ?? []).filter(
+        (unit) => unit.lotId === lotView.lotId && unit.projectStatus !== 'Completed',
+      )
+    : []
+  const lotSerialPageSize = 5
+  const lotSerialPageCount = Math.max(1, Math.ceil(lotSerialUnits.length / lotSerialPageSize))
+  const currentLotSerialPage = Math.min(lotSerialPage, lotSerialPageCount)
+  const lotSerialPageStart = (currentLotSerialPage - 1) * lotSerialPageSize
+  const visibleLotSerialUnits = lotSerialUnits.slice(
+    lotSerialPageStart,
+    lotSerialPageStart + lotSerialPageSize,
+  )
   const receiveQty = Number(receiveForm.quantity)
   const receiveTrackedLimitExceeded =
     (item.trackSerialNumber || item.hasManufacturerWarranty) &&
@@ -414,48 +433,6 @@ export default function WarehouseDetailPage() {
           />
         </DetailFieldGrid>
       </DetailPanel>
-
-      {item.trackSerialNumber && (
-        <DetailPanel>
-          <Typography variant="subtitle1" fontWeight={800} mb={1.75} sx={{ letterSpacing: '-0.01em' }}>
-            {inventoryLabels.serialNumbers}
-          </Typography>
-          {(item.units ?? []).length === 0 ? (
-            <Typography color="text.secondary">Серійні одиниці з’являться після додавання на склад.</Typography>
-          ) : (
-            <Stack spacing={1}>
-              {(item.units ?? []).map((unit, index) => (
-                <Stack
-                  key={unit.id}
-                  direction={{ xs: 'column', sm: 'row' }}
-                  spacing={1}
-                  alignItems={{ sm: 'center' }}
-                  justifyContent="space-between"
-                >
-                  <Box>
-                    <Typography fontWeight={700}>
-                      {unit.serialNumber?.trim() ? unit.serialNumber : `Одиниця ${index + 1} · серійний не вказано`}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      {unit.projectName
-                        ? `Проект: ${unit.projectName}`
-                        : 'На складі'}
-                    </Typography>
-                  </Box>
-                  <Button
-                    size="small"
-                    onClick={() =>
-                      setUnitEdit({ id: unit.id, serialNumber: unit.serialNumber ?? '' })
-                    }
-                  >
-                    {unit.serialNumber ? 'Змінити' : 'Вказати'}
-                  </Button>
-                </Stack>
-              ))}
-            </Stack>
-          )}
-        </DetailPanel>
-      )}
 
       <DetailPanel>
         <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1.75} gap={1}>
@@ -891,12 +868,6 @@ export default function WarehouseDetailPage() {
                 InputProps={{ readOnly: true }}
               />
               <TextField
-                label={inventoryLabels.currency}
-                value={getCurrencyLabel(item.currency)}
-                fullWidth
-                InputProps={{ readOnly: true }}
-              />
-              <TextField
                 label={inventoryLabels.onHand}
                 value={`${formatNumber(lotView.quantityOnHand)} ${item.unit}`}
                 fullWidth
@@ -914,18 +885,20 @@ export default function WarehouseDetailPage() {
                 fullWidth
                 InputProps={{ readOnly: true }}
               />
-              <TextField
-                label={inventoryLabels.unitCost}
-                value={money(lotView.unitCost)}
-                fullWidth
-                InputProps={{ readOnly: true }}
-              />
-              <TextField
-                label={inventoryLabels.unitSellPrice}
-                value={money(lotView.unitSellPrice)}
-                fullWidth
-                InputProps={{ readOnly: true }}
-              />
+              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2 }}>
+                <TextField
+                  label={inventoryLabels.unitCost}
+                  value={money(lotView.unitCost)}
+                  fullWidth
+                  InputProps={{ readOnly: true }}
+                />
+                <TextField
+                  label={inventoryLabels.unitSellPrice}
+                  value={money(lotView.unitSellPrice)}
+                  fullWidth
+                  InputProps={{ readOnly: true }}
+                />
+              </Box>
               <TextField
                 label="Постачальник"
                 value={lotView.supplier || '—'}
@@ -940,6 +913,84 @@ export default function WarehouseDetailPage() {
                 fullWidth
                 InputProps={{ readOnly: true }}
               />
+              {item.trackSerialNumber && (
+                <Box>
+                  <Typography variant="subtitle2" fontWeight={800} mb={1}>
+                    {inventoryLabels.serialNumbers}
+                  </Typography>
+                  {lotSerialUnits.length === 0 ? (
+                    <Typography color="text.secondary">&#8212;</Typography>
+                  ) : (
+                    <Stack spacing={1}>
+                      {visibleLotSerialUnits.map((unit, index) => (
+                        <Stack
+                          key={unit.id}
+                          direction="row"
+                          spacing={1}
+                          alignItems="center"
+                          justifyContent="space-between"
+                          sx={{
+                            pb: 1,
+                            borderBottom: index < visibleLotSerialUnits.length - 1 ? '1px solid' : 'none',
+                            borderColor: 'divider',
+                          }}
+                        >
+                          <Box sx={{ minWidth: 0, flex: 1 }}>
+                            <Typography fontWeight={700}>
+                              {unit.serialNumber?.trim() || `${inventoryLabels.serialNumber} ${lotSerialPageStart + index + 1}`}
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary">
+                              {unit.projectName || inventoryLabels.onHand}
+                            </Typography>
+                          </Box>
+                          <RowActionsMenu
+                            items={[
+                              ...(unit.projectId
+                                ? [
+                                    {
+                                      key: 'view-project',
+                                      label: 'Переглянути',
+                                      icon: <VisibilityOutlinedIcon fontSize="small" />,
+                                      onClick: () => navigate(`/projects/${unit.projectId}`),
+                                    },
+                                  ]
+                                : []),
+                              {
+                                key: 'edit-serial',
+                                label: unit.serialNumber ? 'Змінити' : 'Вказати',
+                                onClick: () =>
+                                  setUnitEdit({ id: unit.id, serialNumber: unit.serialNumber ?? '' }),
+                              },
+                            ]}
+                          />
+                        </Stack>
+                      ))}
+                    </Stack>
+                  )}
+                  {lotSerialUnits.length > lotSerialPageSize && (
+                    <Stack
+                      direction={{ xs: 'column', sm: 'row' }}
+                      justifyContent="space-between"
+                      alignItems="center"
+                      spacing={1}
+                      sx={{ mt: 1.5 }}
+                    >
+                      <Typography variant="body2" color="text.secondary">
+                        Показано {lotSerialPageStart + 1}-{Math.min(lotSerialPageStart + lotSerialPageSize, lotSerialUnits.length)} із {lotSerialUnits.length}
+                      </Typography>
+                      <Pagination
+                        count={lotSerialPageCount}
+                        page={currentLotSerialPage}
+                        onChange={(_, page) => setLotSerialPage(page)}
+                        size={isSmUp ? 'medium' : 'small'}
+                        siblingCount={0}
+                        boundaryCount={1}
+                        aria-label="Lot serial number pages"
+                      />
+                    </Stack>
+                  )}
+                </Box>
+              )}
             </Stack>
           ) : null}
         </DialogContent>

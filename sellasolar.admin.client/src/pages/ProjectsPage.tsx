@@ -32,15 +32,20 @@ import ClearIcon from '@mui/icons-material/Clear'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import SearchIcon from '@mui/icons-material/Search'
 import { projectsApi } from '../api'
-import type { ProjectListItem, ProjectStatus } from '../api/types'
+import type { InventoryCurrency, ProjectListItem, ProjectStatus } from '../api/types'
 import {
   applyPhoneInputChange,
   digitsOnly,
   formatDate,
   hasInvalidNumericChars,
+  getCurrencyLabel,
+  INVENTORY_CURRENCIES,
   phoneInputHelperText,
+  renderInventoryCurrencySelectValue,
 } from '../utils/labels'
+import { useSettings } from '../settings/SettingsContext'
 import AppDialogTitle from '../components/AppDialogTitle'
+import MobileListPagination, { MOBILE_LIST_PAGE_SIZE } from '../components/MobileListPagination'
 import { ProjectStatusChip } from '../components/StatusChips'
 import AddFab from '../components/AddFab'
 import CustomDataEditor, {
@@ -70,6 +75,7 @@ const emptyForm = {
   description: '',
   address: '',
   status: 'Awaiting' as ProjectStatus,
+  currency: 'USD' as InventoryCurrency,
   customerName: '',
   customerPhone: '',
   customerEmail: '',
@@ -85,8 +91,10 @@ export default function ProjectsPage() {
   const isMobile = useMediaQuery(theme.breakpoints.down('md'))
   const phoneDialog = useMediaQuery(theme.breakpoints.down('sm'))
   const navigate = useNavigate()
+  const { currency: defaultCurrency } = useSettings()
 
   const [rows, setRows] = useState<ProjectListItem[]>([])
+  const [mobilePage, setMobilePage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('')
@@ -97,6 +105,12 @@ export default function ProjectsPage() {
   const [form, setForm] = useState(emptyForm)
   const [customDataErrors, setCustomDataErrors] = useState(false)
   const [saving, setSaving] = useState(false)
+
+  const openCreateDialog = () => {
+    setForm({ ...emptyForm, currency: defaultCurrency as InventoryCurrency })
+    setCustomDataErrors(false)
+    setOpen(true)
+  }
 
   const load = async () => {
     setLoading(true)
@@ -119,8 +133,16 @@ export default function ProjectsPage() {
   }, [searchInput])
 
   useEffect(() => {
+    setMobilePage(1)
     void load()
   }, [statusFilter, search])
+
+  const mobilePageCount = Math.max(1, Math.ceil(rows.length / MOBILE_LIST_PAGE_SIZE))
+  const currentMobilePage = Math.min(mobilePage, mobilePageCount)
+  const mobileRows = rows.slice(
+    (currentMobilePage - 1) * MOBILE_LIST_PAGE_SIZE,
+    currentMobilePage * MOBILE_LIST_PAGE_SIZE,
+  )
 
   const columns: GridColDef<ProjectListItem>[] = [
     {
@@ -190,7 +212,7 @@ export default function ProjectsPage() {
         customData: normalizeCustomData(form.customData),
       })
       setOpen(false)
-      setForm(emptyForm)
+      setForm({ ...emptyForm, currency: defaultCurrency as InventoryCurrency })
       setCustomDataErrors(false)
       if (created) navigate(`/projects/${created.id}`)
     } catch (err) {
@@ -235,7 +257,7 @@ export default function ProjectsPage() {
 
   return (
     <>
-      <AddFab label="Новий проект" onClick={() => setOpen(true)} />
+      <AddFab label="Новий проект" onClick={openCreateDialog} />
       <Stack spacing={2.5}>
       {error && (
         <Alert severity="error" onClose={() => setError(null)}>
@@ -331,7 +353,7 @@ export default function ProjectsPage() {
             variant="contained"
             color="primary"
             startIcon={<AddIcon />}
-            onClick={() => setOpen(true)}
+            onClick={openCreateDialog}
             sx={{
               display: { xs: 'none', lg: 'inline-flex' },
               flexShrink: 0,
@@ -353,7 +375,7 @@ export default function ProjectsPage() {
                 <Typography color="text.secondary">Проектів не знайдено</Typography>
               )}
               <AnimatePresence initial={false} mode="popLayout">
-                {rows.map((row) => (
+                {mobileRows.map((row) => (
                   <AnimatedListItem key={row.id} id={row.id}>
                     <SpotlightSurface
                       radius={200}
@@ -383,6 +405,12 @@ export default function ProjectsPage() {
                 ))}
               </AnimatePresence>
             </Stack>
+            <MobileListPagination
+              page={currentMobilePage}
+              pageSize={MOBILE_LIST_PAGE_SIZE}
+              total={rows.length}
+              onChange={setMobilePage}
+            />
           </AnimatedList>
         )
       ) : (
@@ -462,18 +490,37 @@ export default function ProjectsPage() {
               value={form.address}
               onChange={(e) => setForm({ ...form, address: e.target.value })}
             />
-            <FormControl fullWidth>
-              <InputLabel>Статус</InputLabel>
-              <Select
-                label="Статус"
-                value={form.status}
-                onChange={(e) => setForm({ ...form, status: e.target.value as ProjectStatus })}
-              >
-                <MenuItem value="Awaiting">Очікує</MenuItem>
-                <MenuItem value="InProgress">У роботі</MenuItem>
-                <MenuItem value="Completed">Завершено</MenuItem>
-              </Select>
-            </FormControl>
+            <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2 }}>
+              <FormControl fullWidth>
+                <InputLabel>Статус</InputLabel>
+                <Select
+                  label="Статус"
+                  value={form.status}
+                  onChange={(e) => setForm({ ...form, status: e.target.value as ProjectStatus })}
+                >
+                  <MenuItem value="Awaiting">Очікує</MenuItem>
+                  <MenuItem value="InProgress">У роботі</MenuItem>
+                  <MenuItem value="Completed">Завершено</MenuItem>
+                </Select>
+              </FormControl>
+              <FormControl fullWidth>
+                <InputLabel>Валюта проєкту</InputLabel>
+                <Select
+                  label="Валюта проєкту"
+                  value={form.currency}
+                  renderValue={renderInventoryCurrencySelectValue}
+                  onChange={(e) =>
+                    setForm({ ...form, currency: e.target.value as InventoryCurrency })
+                  }
+                >
+                  {INVENTORY_CURRENCIES.map((item) => (
+                    <MenuItem key={item.code} value={item.code}>
+                      {getCurrencyLabel(item.code)}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Box>
             <TextField
               label="Ім'я клієнта"
               required

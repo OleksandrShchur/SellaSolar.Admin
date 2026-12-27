@@ -216,6 +216,8 @@ public class ProjectService
     public async Task<ProjectDetailDto> CreateAsync(CreateProjectRequest request, CancellationToken ct = default)
     {
         ValidateProjectWrite(request.Name, request.Address, request.Status, request.CustomerName, request.CustomerPhone);
+        if (!string.IsNullOrWhiteSpace(request.Currency) && !Currencies.IsSupported(request.Currency))
+            throw new ValidationException("Валюта проєкту: UAH, USD або EUR.");
 
         var now = DateTime.UtcNow;
         var project = new Project
@@ -237,6 +239,9 @@ public class ProjectService
 
         _db.Projects.Add(project);
         await _db.SaveChangesAsync(ct);
+
+        if (!string.IsNullOrWhiteSpace(request.Currency))
+            await _projectCurrency.SetCurrencyAsync(project.Id, request.Currency, ct);
 
         return (await GetByIdAsync(project.Id, ct))!;
     }
