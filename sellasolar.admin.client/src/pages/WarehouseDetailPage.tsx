@@ -104,7 +104,11 @@ export default function WarehouseDetailPage() {
   useEffect(() => {
     setLotSerialPage(1)
   }, [lotViewId, isSmUp])
-  const [unitEdit, setUnitEdit] = useState<{ id: number; serialNumber: string } | null>(null)
+  const [unitEdit, setUnitEdit] = useState<{
+    id: number
+    serialNumber: string
+    originalSerialNumber: string
+  } | null>(null)
 
   const load = async () => {
     setError(null)
@@ -959,7 +963,11 @@ export default function WarehouseDetailPage() {
                                 key: 'edit-serial',
                                 label: unit.serialNumber ? 'Змінити' : 'Вказати',
                                 onClick: () =>
-                                  setUnitEdit({ id: unit.id, serialNumber: unit.serialNumber ?? '' }),
+                                  setUnitEdit({
+                                    id: unit.id,
+                                    serialNumber: unit.serialNumber ?? '',
+                                    originalSerialNumber: unit.serialNumber ?? '',
+                                  }),
                               },
                             ]}
                           />
@@ -1067,6 +1075,14 @@ export default function WarehouseDetailPage() {
             fullWidth
             sx={{ mt: 1 }}
             value={unitEdit?.serialNumber ?? ''}
+            error={Boolean(
+              unitEdit?.originalSerialNumber.trim() && !unitEdit.serialNumber.trim(),
+            )}
+            helperText={
+              unitEdit?.originalSerialNumber.trim() && !unitEdit.serialNumber.trim()
+                ? 'Вкажіть серійний номер або скасуйте зміни.'
+                : undefined
+            }
             onChange={(e) =>
               setUnitEdit((prev) => (prev ? { ...prev, serialNumber: e.target.value } : prev))
             }
@@ -1078,7 +1094,11 @@ export default function WarehouseDetailPage() {
           </Button>
           <Button
             variant="contained"
-            disabled={saving || !unitEdit}
+            disabled={
+              saving ||
+              !unitEdit ||
+              Boolean(unitEdit.originalSerialNumber.trim() && !unitEdit.serialNumber.trim())
+            }
             onClick={() => {
               if (!unitEdit) return
               void (async () => {
