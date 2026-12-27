@@ -257,6 +257,7 @@ public class ProjectReportService
         var blockingAllocation = new List<ProjectReportBlockingItemDto>();
         var blockingSellPrice = new List<ProjectReportBlockingItemDto>();
         var blockingCurrency = new List<ProjectReportBlockingItemDto>();
+        var blockingSerialNumbers = new List<ProjectReportBlockingItemDto>();
 
         foreach (var item in project.ProjectItems.OrderBy(i => i.Id))
         {
@@ -291,6 +292,18 @@ public class ProjectReportService
             if (string.IsNullOrWhiteSpace(item.WarehouseItem?.Currency)
                 || !Currencies.IsSupported(item.WarehouseItem.Currency))
                 blockingCurrency.Add(Blocking("currency"));
+
+            if (item.WarehouseItem?.TrackSerialNumber == true)
+            {
+                var requiredSerialCount = (int)decimal.Truncate(item.QuantityNeeded);
+                var assignedUnits = (item.WarehouseUnits ?? Array.Empty<WarehouseUnit>())
+                    .OrderBy(u => u.Id)
+                    .ToList();
+                if (item.QuantityNeeded != requiredSerialCount
+                    || assignedUnits.Count < requiredSerialCount
+                    || assignedUnits.Take(requiredSerialCount).Any(u => string.IsNullOrWhiteSpace(u.SerialNumber)))
+                    blockingSerialNumbers.Add(Blocking("serialNumber"));
+            }
         }
 
         if (blockingAllocation.Count > 0)
@@ -315,6 +328,14 @@ public class ProjectReportService
                 false,
                 "Не для всіх матеріалів складу вказано валюту. Вкажіть валюту в картці складу.",
                 blockingCurrency);
+        }
+
+        if (blockingSerialNumbers.Count > 0)
+        {
+            return new ProjectReportReadinessDto(
+                false,
+                "Вкажіть серійні номери для всіх одиниць товарів, що відстежуються за серійними номерами, щоб згенерувати акт.",
+                blockingSerialNumbers);
         }
 
         if (project.ProjectExpenses.Any(e =>

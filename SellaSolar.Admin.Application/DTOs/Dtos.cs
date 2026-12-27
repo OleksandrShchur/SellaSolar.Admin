@@ -361,7 +361,7 @@ public record NonCatalogPurchaseRequestDto(
 
 /// <summary>
 /// Reason a project material blocks akt generation.
-/// Values: allocation (purchase/lot split), sellPrice, currency.
+/// Values: allocation (purchase/lot split), sellPrice, currency, serialNumber.
 /// </summary>
 public record ProjectReportBlockingItemDto(
     string Name,

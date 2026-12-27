@@ -3441,13 +3441,27 @@ export default function ProjectDetailPage() {
               </Typography>
             ) : (
               serialRows.map((row, index) => (
-                <Stack key={row.unitId} spacing={1}>
+                <Box
+                  key={row.unitId}
+                  sx={{
+                    border: '1px solid',
+                    borderColor: 'divider',
+                    borderRadius: 2,
+                    p: 1.5,
+                    display: 'grid',
+                    gridTemplateColumns: {
+                      xs: '1fr',
+                      sm: 'minmax(180px, 0.8fr) minmax(220px, 1.2fr)',
+                    },
+                    gap: 1.5,
+                  }}
+                >
                   {(serialItem?.availableSerials?.length ?? 0) > 1 && (
                     <FormControl fullWidth>
-                      <InputLabel id={`serial-unit-${row.unitId}`}>Одиниця {index + 1}</InputLabel>
+                      <InputLabel id={`serial-unit-${row.unitId}`}>Одиниця</InputLabel>
                       <Select
                         labelId={`serial-unit-${row.unitId}`}
-                        label={`Одиниця ${index + 1}`}
+                        label="Одиниця"
                         value={row.unitId}
                         onChange={(e) => {
                           const unitId = Number(e.target.value)
@@ -3469,14 +3483,22 @@ export default function ProjectDetailPage() {
                               (r, i) => i !== index && r.unitId === unit.unitId,
                             )}
                           >
-                            {unit.serialNumber?.trim() || `Одиниця #${unit.unitId}`}
+                            {`Одиниця #${unit.unitId}`}
                           </MenuItem>
                         ))}
                       </Select>
                     </FormControl>
                   )}
+                  {(serialItem?.availableSerials?.length ?? 0) <= 1 && (
+                    <TextField
+                      label="Одиниця"
+                      fullWidth
+                      value={`#${row.unitId}`}
+                      InputProps={{ readOnly: true }}
+                    />
+                  )}
                   <TextField
-                    label={`${inventoryLabels.serialNumber} ${index + 1}`}
+                    label={`${inventoryLabels.serialNumber} для одиниці ${index + 1}`}
                     fullWidth
                     value={row.serialNumber}
                     onChange={(e) =>
@@ -3487,7 +3509,7 @@ export default function ProjectDetailPage() {
                       )
                     }
                   />
-                </Stack>
+                </Box>
               ))
             )}
           </Stack>

@@ -151,7 +151,7 @@ export interface ProjectPayment {
 }
 
 /** Why a material blocks akt generation. */
-export type ProjectReportBlockingReason = 'allocation' | 'sellPrice' | 'currency'
+export type ProjectReportBlockingReason = 'allocation' | 'sellPrice' | 'currency' | 'serialNumber'
 
 export interface ProjectReportBlockingItem {
   name: string
