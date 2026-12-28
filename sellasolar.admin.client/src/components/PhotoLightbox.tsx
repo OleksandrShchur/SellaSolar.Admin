@@ -440,7 +440,21 @@ export default function PhotoLightbox({ open, photos, index, onClose, onIndexCha
             {counter ? ` · ${counter}` : ''}
           </Typography>
         </Box>
-        <IconButton onClick={onClose} aria-label="Закрити" sx={{ color: 'inherit' }}>
+        <IconButton
+          onClick={onClose}
+          aria-label="Закрити"
+          sx={{
+            color: '#F8F2E6',
+            '&:hover': {
+              color: '#F8F2E6',
+              bgcolor: 'rgba(248, 242, 230, 0.14)',
+            },
+            '&.Mui-focusVisible': {
+              color: '#F8F2E6',
+              bgcolor: 'rgba(248, 242, 230, 0.18)',
+            },
+          }}
+        >
           <CloseIcon />
         </IconButton>
       </Stack>
