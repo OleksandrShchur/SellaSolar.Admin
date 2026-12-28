@@ -130,7 +130,7 @@ dotnet run --launch-profile https
 API base (default): `https://localhost:7069`  
 OpenAPI (dev): `https://localhost:7069/openapi/v1.json`
 
-Photo uploads are stored under `wwwroot/uploads/projects/{projectId}/`.
+Project photo uploads are converted to WebP at 95% quality and stored on ImgBB. Configure the server's `ImgBB:ApiKey` setting with an environment variable named `ImgBB__ApiKey` before accepting uploads. Existing locally stored photos remain available.
 
 ## 4. Run the frontend
 

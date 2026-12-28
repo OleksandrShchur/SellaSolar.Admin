@@ -4,6 +4,8 @@ using SellaSolar.Admin.Application.Common;
 using SellaSolar.Admin.Domain.Authorization;
 using SellaSolar.Admin.Application.DTOs;
 using SellaSolar.Admin.Application.Services;
+using SellaSolar.Admin.Server.Services;
+using SixLabors.ImageSharp;
 
 namespace SellaSolar.Admin.Server.Controllers;
 
@@ -16,17 +18,20 @@ public class ProjectsController : ControllerBase
     private readonly ProjectReportService _reports;
     private readonly ProjectCurrencyService _projectCurrency;
     private readonly IWebHostEnvironment _env;
+    private readonly ImgBbImageStorage _imageStorage;
 
     public ProjectsController(
         ProjectService projects,
         ProjectReportService reports,
         ProjectCurrencyService projectCurrency,
-        IWebHostEnvironment env)
+        IWebHostEnvironment env,
+        ImgBbImageStorage imageStorage)
     {
         _projects = projects;
         _reports = reports;
         _projectCurrency = projectCurrency;
         _env = env;
+        _imageStorage = imageStorage;
     }
 
     [HttpGet]
@@ -416,27 +421,35 @@ public class ProjectsController : ControllerBase
         if (string.IsNullOrWhiteSpace(ext) || !allowed.Contains(ext))
             return BadRequest(new { message = "Only image files are allowed." });
 
-        var uploadsRoot = Path.Combine(_env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot"), "uploads", "projects", id.ToString());
-        Directory.CreateDirectory(uploadsRoot);
+        if (await _projects.GetByIdAsync(id, ct) is null)
+            return NotFound();
 
-        var fileName = $"{Guid.NewGuid():N}{ext.ToLowerInvariant()}";
-        var physicalPath = Path.Combine(uploadsRoot, fileName);
-        await using (var stream = System.IO.File.Create(physicalPath))
+        string imageUrl;
+        try
         {
-            await file.CopyToAsync(stream, ct);
+            await using var stream = file.OpenReadStream();
+            imageUrl = await _imageStorage.UploadWebpAsync(stream, file.FileName, ct);
         }
-
-        var relativeUrl = $"/uploads/projects/{id}/{fileName}";
+        catch (UnknownImageFormatException)
+        {
+            return BadRequest(new { message = "The uploaded file is not a supported image." });
+        }
+        catch (InvalidOperationException)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = "Image storage is not configured." });
+        }
+        catch (HttpRequestException)
+        {
+            return StatusCode(StatusCodes.Status502BadGateway, new { message = "Image upload to ImgBB failed." });
+        }
 
         try
         {
-            var photo = await _projects.AddPhotoAsync(id, relativeUrl, caption, ct);
+            var photo = await _projects.AddPhotoAsync(id, imageUrl, caption, ct);
             return Ok(photo);
         }
         catch (NotFoundException)
         {
-            if (System.IO.File.Exists(physicalPath))
-                System.IO.File.Delete(physicalPath);
             return NotFound();
         }
     }
@@ -447,11 +460,14 @@ public class ProjectsController : ControllerBase
         try
         {
             var relativeUrl = await _projects.RemovePhotoAsync(id, photoId, ct);
-            var physicalPath = Path.Combine(
-                _env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot"),
-                relativeUrl.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
-            if (System.IO.File.Exists(physicalPath))
-                System.IO.File.Delete(physicalPath);
+            if (!Uri.TryCreate(relativeUrl, UriKind.Absolute, out _))
+            {
+                var physicalPath = Path.Combine(
+                    _env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot"),
+                    relativeUrl.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+                if (System.IO.File.Exists(physicalPath))
+                    System.IO.File.Delete(physicalPath);
+            }
 
             return NoContent();
         }

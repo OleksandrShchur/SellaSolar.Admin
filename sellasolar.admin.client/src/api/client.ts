@@ -121,6 +121,7 @@ export type UploadProgress = {
   loaded: number
   total: number
   percent: number
+  phase: 'sending' | 'processing'
 }
 
 class CsrfError extends Error {
@@ -159,9 +160,13 @@ function uploadWithXhr<T>(
         onProgress({
           loaded: event.loaded,
           total: event.total,
-          percent: Math.min(100, Math.round((event.loaded / event.total) * 100)),
+          percent: Math.min(90, Math.round((event.loaded / event.total) * 90)),
+          phase: 'sending',
         })
       }
+    }
+    xhr.upload.onload = () => {
+      onProgress?.({ loaded: 1, total: 1, percent: 90, phase: 'processing' })
     }
 
     xhr.onload = () => {

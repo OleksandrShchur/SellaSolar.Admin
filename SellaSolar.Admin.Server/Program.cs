@@ -11,6 +11,7 @@ using SellaSolar.Admin.Infrastructure.Options;
 using SellaSolar.Admin.Infrastructure.Seeding;
 using SellaSolar.Admin.Server.Auth;
 using SellaSolar.Admin.Server.Middleware;
+using SellaSolar.Admin.Server.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -78,6 +79,11 @@ builder.Services.AddRateLimiter(options =>
 });
 
 builder.Services.AddControllers();
+builder.Services.AddHttpClient(nameof(ImgBbImageStorage), client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(60);
+});
+builder.Services.AddScoped<ImgBbImageStorage>();
 builder.Services.AddOpenApi();
 
 builder.Services.Configure<ForwardedHeadersOptions>(options =>

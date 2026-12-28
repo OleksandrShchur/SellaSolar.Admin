@@ -32,6 +32,7 @@ type UploadItem = {
   previewUrl: string
   status: ItemStatus
   progress: number
+  phase: 'sending' | 'processing'
   error?: string
 }
 
@@ -63,6 +64,7 @@ function createItems(files: File[]): { items: UploadItem[]; truncated: boolean; 
       previewUrl: URL.createObjectURL(file),
       status: 'pending',
       progress: 0,
+      phase: 'sending',
     })),
   }
 }
@@ -106,7 +108,6 @@ export default function PhotoUploadDialog({ open, projectId, files, onClose, onC
     }, 0)
     return Math.round(sum / totalCount)
   }, [items, totalCount])
-
   const updateItem = (id: string, patch: Partial<UploadItem>) => {
     setItems((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)))
   }
@@ -121,10 +122,10 @@ export default function PhotoUploadDialog({ open, projectId, files, onClose, onC
   }
 
   const uploadOne = async (item: UploadItem, sharedCaption: string) => {
-    updateItem(item.id, { status: 'uploading', progress: 0, error: undefined })
+    updateItem(item.id, { status: 'uploading', progress: 0, phase: 'sending', error: undefined })
     try {
       await projectsApi.uploadPhoto(projectId, item.file, sharedCaption || undefined, (progress) => {
-        updateItem(item.id, { progress: progress.percent })
+        updateItem(item.id, { progress: progress.percent, phase: progress.phase })
       })
       updateItem(item.id, { status: 'done', progress: 100, error: undefined })
       return true
@@ -231,10 +232,13 @@ export default function PhotoUploadDialog({ open, projectId, files, onClose, onC
                   Загальний прогрес
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                  {doneCount} з {totalCount} · {overallProgress}%
+                  {`${doneCount}/${totalCount} - ${overallProgress}%`}
                 </Typography>
               </Stack>
-              <LinearProgress variant="determinate" value={overallProgress} />
+              <LinearProgress
+                variant="determinate"
+                value={overallProgress}
+              />
             </Box>
           )}
 
@@ -276,7 +280,11 @@ export default function PhotoUploadDialog({ open, projectId, files, onClose, onC
                     <Typography variant="caption" color="text.secondary">
                       {formatFileSize(item.file.size)}
                       {item.status === 'done' ? ' · Завантажено' : null}
-                      {item.status === 'uploading' ? ` · ${item.progress}%` : null}
+                      {item.status === 'uploading'
+                        ? item.phase === 'processing'
+                          ? ` · 90% - WebP / ImgBB`
+                          : ` · ${item.progress}%`
+                        : null}
                       {item.status === 'pending' ? ' · Очікує' : null}
                     </Typography>
                     {(item.status === 'uploading' || item.status === 'done') && (
