@@ -1,6 +1,6 @@
-﻿-- ASP.NET Core Identity + SellaSolar auth extensions (Database-First)
+-- ASP.NET Core Identity + SellaSolar auth extensions (Database-First)
 -- Run after 001_CreateSchema.sql against the same database.
--- Hosting-safe: no GO / USE / statement semicolons (web SQL tools often split on ';').
+-- Hosting-safe: no GO / USE / statement semicolons (web SQL tools split on delimiters).
 -- Key columns are NVARCHAR(128) so composite PKs stay under SQL Server's 900-byte limit
 -- (NVARCHAR(128) composites trigger error/warning 1945 on MonsterASP).
 
@@ -46,7 +46,7 @@ BEGIN
         LockoutEnd              DATETIMEOFFSET  NULL,
         LockoutEnabled          BIT             NOT NULL,
         AccessFailedCount       INT             NOT NULL,
-        -- Extended profile (phone login; email / 2FA columns removed - see 008)
+        -- Extended profile (phone login, email and 2FA columns removed - see 008)
         FullName                NVARCHAR(200)   NOT NULL CONSTRAINT DF_AspNetUsers_FullName DEFAULT (N''),
         IsActive                BIT             NOT NULL CONSTRAINT DF_AspNetUsers_IsActive DEFAULT (1),
         IsBlocked               BIT             NOT NULL CONSTRAINT DF_AspNetUsers_IsBlocked DEFAULT (0),

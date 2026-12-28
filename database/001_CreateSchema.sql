@@ -1,9 +1,9 @@
-﻿-- SellaSolar Admin Panel - Database schema (Database-First)
+-- SellaSolar Admin Panel - Database schema (Database-First)
 -- Target: SQL Server / LocalDB / shared hosting (MonsterASP)
 --
 -- Connect to the target database first (no CREATE DATABASE / USE / GO).
 -- LocalDB: create DB once, then:
---   sqlcmd -S "(localdb)\MSSQLLocalDB" -E -Q "IF DB_ID(N'SellaSolarAdmin') IS NULL CREATE DATABASE SellaSolarAdmin;"
+--   sqlcmd -S "(localdb)\MSSQLLocalDB" -E -Q "IF DB_ID(N'SellaSolarAdmin') IS NULL CREATE DATABASE SellaSolarAdmin"
 --   sqlcmd -S "(localdb)\MSSQLLocalDB" -E -d SellaSolarAdmin -i database\001_CreateSchema.sql
 -- MonsterASP fresh DB: prefer database\hosting\FreshInstall.sql instead of this incremental chain.
 

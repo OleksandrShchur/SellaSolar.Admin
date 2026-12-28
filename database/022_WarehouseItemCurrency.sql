@@ -1,5 +1,5 @@
 -- Per warehouse-item operating currency (USD / UAH / EUR).
--- No default: existing rows stay NULL until an admin sets currency; new items require it in the app.
+-- No default: existing rows stay NULL until an admin sets currency. New items require it in the app.
 -- Idempotent via COL_LENGTH + __SchemaPatches.
 -- Hosting-safe: no GO / USE.
 
@@ -27,9 +27,11 @@ IF NOT EXISTS (
       AND parent_object_id = OBJECT_ID(N'dbo.WarehouseItems')
 )
 BEGIN
-    ALTER TABLE dbo.WarehouseItems WITH CHECK
-    ADD CONSTRAINT CK_WarehouseItems_Currency
-    CHECK (Currency IS NULL OR Currency IN (N'USD', N'UAH', N'EUR'))
+    EXEC(N'
+        ALTER TABLE dbo.WarehouseItems WITH CHECK
+        ADD CONSTRAINT CK_WarehouseItems_Currency
+        CHECK (Currency IS NULL OR Currency IN (N''USD'', N''UAH'', N''EUR''))
+    ')
 END
 
 IF NOT EXISTS (SELECT 1 FROM dbo.__SchemaPatches WHERE PatchName = N'022_WarehouseItemCurrency')

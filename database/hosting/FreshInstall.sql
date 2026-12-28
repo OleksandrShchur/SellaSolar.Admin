@@ -1,7 +1,7 @@
 -- SellaSolar Admin - full schema for MonsterASP / shared SQL Server hosting
 -- Run while connected to your hosted database.
 -- Hosting rules: no CREATE DATABASE, no USE, no GO, no statement semicolons.
--- Idempotent. Prefer this over running 001-017 individually.
+-- Idempotent for this app schema. Includes the current changes through migration 028.
 -- Skip 002_SeedData on production - admins come from Auth:SeedAdmins on app start.
 
 SET ANSI_NULLS ON
@@ -543,7 +543,7 @@ IF NOT EXISTS (SELECT 1 FROM dbo.__SchemaPatches WHERE PatchName = N'021_DropApp
     INSERT INTO dbo.__SchemaPatches (PatchName) VALUES (N'021_DropAppSettingsLogoUrl')
 
 ------------------------------------------------------------------
--- App settings (seller/payment info + currency; logo is a fixed static asset)
+-- App settings (seller/payment info and currency, with a fixed static logo asset)
 ------------------------------------------------------------------
 IF OBJECT_ID(N'dbo.AppSettings', N'U') IS NULL
 BEGIN
