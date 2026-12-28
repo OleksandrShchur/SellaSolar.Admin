@@ -7,22 +7,22 @@ MonsterASP’s web SQL Manager:
 - **splits on `;`** (breaks `DECLARE` / `IF … BEGIN … END`)
 - treats index key-length **warnings as errors**
 
-**Run only these two scripts** (in order), while connected to your hosted database:
+Connect to the target database in MonsterASP’s SQL Manager before running a script. The SQL files in this folder contain no `GO`, `USE`, or semicolon delimiters.
 
-1. [`DropAllTables.sql`](DropAllTables.sql) — only if the DB is messy / half-applied (skippable on a brand-new empty DB)
-2. [`FreshInstall.sql`](FreshInstall.sql) — creates the **full** final schema in one paste
+## New or reset database
 
-Then set the app connection string and `Auth:SeedAdmins` passwords. Admins are created on first app start.
+Run [`FreshInstall.sql`](FreshInstall.sql) once. It creates the current full schema, including changes through migration 028. It is safe to re-run against this app’s schema, but it is not a data backup or migration mechanism.
 
-**Do not** run `database/001` … `017` one-by-one on MonsterASP. `FreshInstall.sql` already includes everything those scripts build toward.
+[`DropAllTables.sql`](DropAllTables.sql) is destructive and removes all tables in the current database. Use it only when intentionally resetting a database whose contents can be discarded, then run `FreshInstall.sql`.
 
-Do **not** run `002_SeedData.sql` on production.
+Do not run the numbered migration history as a fresh-install chain. Those scripts are for local development and for carefully upgrading older databases in order. Review each migration’s header and data effects before applying it to an existing hosted database. In particular, do not run `001_CreateSchema.sql` or `002_SeedData.sql` on a database containing data you need.
+
+After installing, configure the deployed app’s connection string and replace the `Auth:SeedAdmins` passwords with private values. The app creates admins on first start.
 
 ## Utility (optional)
 
 | Script | When |
 |--------|------|
-| [`DropIdentityTables.sql`](DropIdentityTables.sql) | Only Identity tables broken |
 | `../005_UnblockUserByPhone.sql` | Unblock a user — edit `@Phone` at the top first |
 
 ## Local development

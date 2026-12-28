@@ -1,5 +1,5 @@
 -- Serial tracking and manufacturer warranty on catalog items.
--- Physical units live in WarehouseUnits; serials are optional until known.
+-- Physical units live in WarehouseUnits. Serials are optional until known.
 -- Installation warranty years live on AppSettings (default 1).
 -- Idempotent via COL_LENGTH / OBJECT_ID + __SchemaPatches.
 -- Hosting-safe: no GO / USE.

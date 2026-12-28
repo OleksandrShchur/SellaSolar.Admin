@@ -1,4 +1,4 @@
-﻿-- Drop unused ASP.NET Identity columns from AspNetUsers.
+-- Drop unused ASP.NET Identity columns from AspNetUsers.
 -- Phone is the login - email and two-factor are not used.
 -- Idempotent: safe to re-run. Apply after 001-007 on existing databases.
 -- Fresh installs: 004 no longer creates these columns - this script is a no-op.
@@ -19,7 +19,7 @@ BEGIN
     DROP INDEX EmailIndex ON dbo.AspNetUsers
 END
 
--- Drop default constraints one-by-one (no ';' in source - MonsterASP splits on it)
+-- Drop default constraints one-by-one because the web manager splits on delimiters.
 WHILE 1 = 1
 BEGIN
     SET @ConstraintName = NULL

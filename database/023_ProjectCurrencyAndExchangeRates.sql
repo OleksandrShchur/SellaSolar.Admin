@@ -27,9 +27,11 @@ IF NOT EXISTS (
       AND parent_object_id = OBJECT_ID(N'dbo.Projects')
 )
 BEGIN
-    ALTER TABLE dbo.Projects WITH CHECK
-    ADD CONSTRAINT CK_Projects_Currency
-    CHECK (Currency IS NULL OR Currency IN (N'USD', N'UAH', N'EUR'))
+    EXEC(N'
+        ALTER TABLE dbo.Projects WITH CHECK
+        ADD CONSTRAINT CK_Projects_Currency
+        CHECK (Currency IS NULL OR Currency IN (N''USD'', N''UAH'', N''EUR''))
+    ')
 END
 
 IF OBJECT_ID(N'dbo.ProjectExchangeRates', N'U') IS NULL
