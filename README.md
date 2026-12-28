@@ -55,9 +55,9 @@ See `ai-context/PROJECT_CONTEXT.md` § Stock for the full rules.
 
 ## 1. Create the database
 
-**MonsterASP:** run only [`database/hosting/FreshInstall.sql`](database/hosting/FreshInstall.sql) (see [`database/hosting/README.md`](database/hosting/README.md)). Do not run `001`–`017` one-by-one in the web SQL Manager.
+**MonsterASP:** for a new or reset database, connect to the target database and run [`database/hosting/FreshInstall.sql`](database/hosting/FreshInstall.sql) in the web SQL Manager. It builds the current schema through migration 028. Do not run the numbered history as a fresh-install chain. See [`database/hosting/README.md`](database/hosting/README.md) for existing databases and reset guidance.
 
-Scripts are hosting-safe (no `GO` / `USE` / statement `;`). Connect to the target database first (`-d` for sqlcmd).
+The SQL files avoid `GO`, `USE`, and statement semicolons for the MonsterASP web SQL Manager. `001_CreateSchema.sql` drops and recreates core business tables, and `002_SeedData.sql` deletes/reloads demo data; use those only for local development as described below. Connect to the target database first (`-d` for sqlcmd).
 
 LocalDB:
 
